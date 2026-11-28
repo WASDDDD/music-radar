@@ -42,10 +42,6 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
         cfg.preferences.javaScriptCanOpenWindowsAutomatically = false
-        // 允许 WKWebView 在 App 进入后台后继续播放音频（私有键，先探测避免 KVC 崩溃）
-        if cfg.preferences.responds(to: NSSelectorFromString("set_allowBackgroundMediaPlayback:")) {
-            cfg.preferences.setValue(true, forKey: "_allowBackgroundMediaPlayback")
-        }
         // 注入原生桥：页面里的 window.MRHost 会推送到锁屏/控制中心
         cfg.userContentController.addUserScript(WKUserScript(
             source: ViewController.hostBridgeJS,
@@ -71,31 +67,24 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
         webView = wv
         load()
 
+        // Only configure the host category once. WebKit owns the active session
+        // for HTML audio; activating the silent host at app transitions can interrupt it.
         configureAudioSession()
         setupRemoteCommands()
-        NotificationCenter.default.addObserver(self, selector: #selector(configureAudioSession),
-                                               name: UIApplication.didEnterBackgroundNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(configureAudioSession),
-                                               name: UIApplication.willEnterForegroundNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(configureAudioSession),
-                                               name: UIApplication.willResignActiveNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(configureAudioSession),
-                                               name: UIApplication.didBecomeActiveNotification, object: nil)
     }
 
-    @objc private func configureAudioSession() {
+    private func configureAudioSession() {
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .default, options: [])
-            try session.setActive(true)
+            // Do not call setActive here: the actual WebKit playback activates its session.
         } catch {
-            // 音频会话失败不阻塞页面
+            NSLog("[AudioSession] Category configuration failed: %@", error.localizedDescription)
         }
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        configureAudioSession()
         UIApplication.shared.beginReceivingRemoteControlEvents()
         // 回到前台后把当前状态重新推给锁屏（例如从后台被系统短暂挂起）
         webView?.evaluateJavaScript("try{ if(window.__mrRestoreNative) window.__mrRestoreNative(); }catch(e){}", completionHandler: nil)
