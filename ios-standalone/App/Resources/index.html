@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- 仅允许本页面的音乐播放器脚本，阻止托管平台注入的推广浮层。修改脚本后须重算 SHA-256。 -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-0eYTyaFYCwlIdpHCkGtTkuhMrhYMgoKd0nxGsX96VfE=' 'sha256-1JobOjZGRKMAAk8qP8wnpR2fzK4ljU8VNfegANM9SXM=' 'sha256-9thQOp4Am3Y+7OieSI6UiG+9O1WyN+KJ+t4akxKE4Xs=' 'sha256-2gsm/AM3mwiFD7fvTRkct7BpD7G//pUlK4hWga7pOBI=' 'sha256-nIYhyWijdbozY8sG2Z6nETBP0pf4u7iadidfkZhOfMM='; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-0eYTyaFYCwlIdpHCkGtTkuhMrhYMgoKd0nxGsX96VfE=' 'sha256-UrHVZzTEftoWYNauyA+D1UxW0qJOiryHCq6RyvHUlfY=' 'sha256-9thQOp4Am3Y+7OieSI6UiG+9O1WyN+KJ+t4akxKE4Xs=' 'sha256-2gsm/AM3mwiFD7fvTRkct7BpD7G//pUlK4hWga7pOBI=' 'sha256-IuPLDWWeayvJWEkzeYVhW2LC8rzuMCRe+v//uTrzTMs='; object-src 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#090b12">
 <title>音乐雷达 · 中文音乐</title>
@@ -1178,29 +1178,29 @@ header{
 .player:not(.is-bubble) .bar.dragging{height:5px;margin-top:8px;margin-bottom:2px}
 .player:not(.is-bubble) .bar.dragging i{box-shadow:0 0 10px rgba(91,156,255,.55)}
 
-/* ===== v3.10 播放/歌词过渡与滚动性能优化 ===== */
-/* 页面高度不再随模式切换而变化：底部控制栏改为纯绝对定位浮层，避免滑动结束时整页重排 */
-.now-pages{scroll-snap-type:x proximity!important}
-.now-page .now-pages{margin-bottom:0!important;transition:none!important}
-.now-page:not(.lyrics-mode) .now-art{padding-bottom:calc(158px + var(--sa-bottom))!important}
-/* 歌词滚动：交给 JS 的单次 smooth 控制，禁止 CSS 对每次 scrollTo 再叠加一层动画 */
-.now-page .lyrics{scroll-behavior:auto!important;contain:paint;will-change:scroll-position;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior-y:contain;user-select:none;-webkit-user-select:none}
-.now-page .lyrics p{filter:none!important;transition:color .18s ease,opacity .18s ease,transform .24s ease!important}
-.now-page .lyric-word{transition:none!important}
-.now-page .lyric-dock{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(14,22,34,.94)!important}
-/* 歌词页底部栏：淡出+下移，不再 display:none 瞬间抽走一整块布局 */
-.now-page.lyrics-mode .now-bottom{
-  display:flex!important;
-  opacity:0!important;
-  pointer-events:none!important;
-  transform:translateY(22px)!important;
-  height:64px!important;max-height:none!important;
-  padding:4px 28px 8px!important;margin:0!important;border:0!important;
-  transition:opacity .18s ease,transform .26s cubic-bezier(.22,.75,.25,1)!important;
-}
-.now-page:not(.lyrics-mode) .now-bottom{
-  opacity:1!important;transform:none!important;
-  transition:opacity .22s ease .05s,transform .3s cubic-bezier(.22,.75,.25,1)!important;
+/* ===== v3.11 固定双页布局，横滑与歌词纵向滚动由 WebKit 分轴处理 ===== */
+/* 每个分页在进入视口前已完成布局，切页不再改变字号、内边距或控制栏高度。 */
+#nowPages{overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory!important;scroll-behavior:auto!important;touch-action:auto;margin-bottom:0!important;transition:none!important;-webkit-overflow-scrolling:touch}
+#nowPages .now-panel{height:100%;min-height:0;scroll-snap-align:start;scroll-snap-stop:always;touch-action:auto}
+#nowPages .now-art{padding:clamp(12px,3vh,28px) 26px 154px!important;gap:clamp(10px,2vh,20px);justify-content:center}
+#nowPages .lyrics-panel{padding:0!important}
+#nowPages .lyrics-head{padding-left:20px;padding-right:20px}
+#nowPages .lyrics-meta{padding-left:22px;padding-right:22px}
+/* auto 保留横向手势向父分页传递；只在 Y 轴限制歌词列表的越界滚动。 */
+#nowPages #lyrics{inset:96px 0 10px!important;height:auto;padding:26vh 26px 22vh!important;scroll-padding-block:26vh!important;overflow-x:hidden;overflow-y:auto;scroll-behavior:auto!important;touch-action:auto;overscroll-behavior-x:auto;overscroll-behavior-y:contain;contain:paint;will-change:auto;-webkit-overflow-scrolling:touch;user-select:none;-webkit-user-select:none}
+#nowPages #lyrics p{padding:9px 0;font-size:clamp(21px,5.9vw,32px);line-height:1.24;font-weight:650;filter:none!important;transition:color .18s ease,opacity .18s ease!important}
+#nowPages #lyrics p.active{transform:none}
+#nowPages #lyrics p.active::before{animation:none}
+#nowPages .lyric-word{transition:none!important}
+#nowPages .lyric-dock{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+/* 控制栏属于封面页本身：随封面横向移走，歌词页不叠加一层透明控制栏。 */
+#nowPages .now-art .now-bottom{left:0!important;right:0!important;bottom:0!important;width:100%!important;height:146px!important;max-width:none!important;max-height:none!important;margin:0!important;padding:10px 22px 12px!important;transform:none!important;opacity:1!important;pointer-events:auto!important;transition:none!important}
+#nowPage[data-panel="lyrics"] .record,#nowPage[data-panel="lyrics"] .tonearm,#nowPage[data-paging] .record,#nowPage[data-paging] .tonearm{animation-play-state:paused!important}
+@media(max-height:740px){
+  #nowPages #lyrics{inset:84px 0 8px!important;padding:18vh 24px 16vh!important;scroll-padding-block:18vh!important}
+  #nowPages #lyrics p{padding:7px 0;font-size:clamp(19px,5.2vw,28px)}
+  #nowPages .record-stage{width:min(64vw,32vh,270px)}
+  #nowPages .swipe-note{margin-top:10px}
 }
 </style>
 </head>
@@ -1284,6 +1284,7 @@ header{
       <div class="record-stage"><div class="record"><img id="nowCover" alt="歌曲封面"></div><span class="tonearm" aria-hidden="true"><i></i><b></b></span></div>
       <canvas id="vizBars" class="viz-bars" aria-hidden="true"></canvas>
       <div class="track-info"><div class="track-title-line"><div class="now-title" id="nowTitle"></div><button class="heart" type="button" aria-label="喜欢这首歌">♡</button></div><div class="now-artist" id="nowArtist"></div><div class="track-badges"><span>实际音质</span><span id="verifiedPlaybackLabel">待核验</span><span id="nowLyricBadge">歌词</span></div><div class="swipe-note">向左滑动进入实时歌词 →</div></div>
+  <div class="now-bottom"><input id="nowSeek" type="range" min="0" max="1000" value="0" aria-label="播放进度"><div class="now-time"><span id="nowCur">0:00</span><span id="nowDur">0:00</span></div><div class="now-controls"><button id="nowLoop" class="ctl-side" aria-label="循环播放" aria-pressed="false">↻</button><button id="nowPrev" aria-label="上一首">❮❮</button><button id="nowPlay" class="main-play" aria-label="播放">▶</button><button id="nowNext" aria-label="下一首">❯❯</button><button id="nowQueue" class="ctl-side" aria-label="播放列表">☰</button></div></div>
     </div>
     <div class="now-panel lyrics-panel">
       <div class="lyrics-head"><img id="lyricsCover" alt="歌曲封面"><div><strong id="lyricsTitle"></strong><small id="lyricsArtist"></small></div><button class="heart" type="button" aria-label="喜欢这首歌">♡</button></div>
@@ -1293,7 +1294,6 @@ header{
     </div>
   </div>
   <div class="playback-notice" id="playbackNotice" role="status" aria-live="polite" hidden><p id="playbackMessage"></p><div class="recovery-actions" id="playbackActions" hidden><button id="retryPlayback" type="button">重试当前音源</button><button id="findNetease" type="button">去网易云查找同名歌曲</button></div></div>
-  <div class="now-bottom"><input id="nowSeek" type="range" min="0" max="1000" value="0" aria-label="播放进度"><div class="now-time"><span id="nowCur">0:00</span><span id="nowDur">0:00</span></div><div class="now-controls"><button id="nowLoop" class="ctl-side" aria-label="循环播放" aria-pressed="false">↻</button><button id="nowPrev" aria-label="上一首">❮❮</button><button id="nowPlay" class="main-play" aria-label="播放">▶</button><button id="nowNext" aria-label="下一首">❯❯</button><button id="nowQueue" class="ctl-side" aria-label="播放列表">☰</button></div></div>
 </section>
 <div class="sheet" id="sheet">
   <div class="sh-title" id="shTitle">选择下载音质</div>
@@ -2057,7 +2057,7 @@ function openNow(){
     document.body.classList.add('page-open');
     document.body.style.overflow = 'hidden';
     const np=el('nowPages');
-    if(np) setNowPanel(np.scrollLeft>(np.clientWidth||1)/2?1:0,true);
+    if(np) restoreNowPanel();
     syncNow();
   };
 
@@ -2177,7 +2177,7 @@ async function loadLyrics(item){
 }
 function syncLyrics(force=false){
   const page=el('nowPage');
-  if(!page.classList.contains('lyrics-mode')) return;
+  if(!page.classList.contains('on') || document.hidden || (!force && (nowPanelIndex!==1 || nowPanelMoving || lyricFingerDown || Date.now()<lyricTouchUntil))) return;
   const time=Number.isFinite(audio.currentTime)?audio.currentTime:0;
   let index = -1;
   for (let i=0;i<lyricLines.length && lyricLines[i].time<=time;i++) index=i;
@@ -2218,7 +2218,7 @@ function syncLyrics(force=false){
     if(el('lyricDockText').textContent!=='即将开始') el('lyricDockText').textContent='即将开始';
     if(el('lyricStatus').textContent!=='等待歌词') el('lyricStatus').textContent='等待歌词';
   }
-  if ((changed || force) && index>=0 && Date.now()>lyricTouchUntil && page.classList.contains('on') && el('nowPages').scrollLeft>el('nowPages').clientWidth/2){
+  if ((changed || force) && index>=0 && Date.now()>lyricTouchUntil && !lyricFingerDown && (force || (nowPanelIndex===1 && !nowPanelMoving))){
     const row=rows[index];
     if(row){
       const target=row.offsetTop-el('lyrics').clientHeight*.43+row.clientHeight/2;
@@ -2229,7 +2229,7 @@ function syncLyrics(force=false){
 }
 let lyricPaintAt=0;
 function lyricFrame(ts=0){
-  if(audio.paused||audio.ended){lyricRaf=0;return;}
+  if(audio.paused||audio.ended||document.hidden||nowPanelIndex!==1||!el('nowPage').classList.contains('on')){lyricRaf=0;return;}
   if(!ts||ts-lyricPaintAt>=33){lyricPaintAt=ts;syncLyrics();}
   lyricRaf=requestAnimationFrame(lyricFrame);
 }
@@ -2418,33 +2418,72 @@ let likedTrack='',liked=false;
 function paintLike(){document.querySelectorAll('.heart').forEach(button=>{button.textContent=liked?'♥':'♡';button.classList.toggle('liked',liked);button.setAttribute('aria-label',liked?'取消喜欢':'喜欢这首歌');});}
 document.querySelectorAll('.heart').forEach(button=>button.onclick=()=>{liked=!liked;paintLike();});
 el('nowSeek').oninput=()=>{ if (Number.isFinite(audio.duration)) audio.currentTime=audio.duration*Number(el('nowSeek').value)/1000; syncNow(); };
-function showPanel(index){ el('nowPages').scrollTo({left:el('nowPages').clientWidth*index,behavior:'smooth'}); }
-el('coverTab').onclick=()=>showPanel(0); el('lyricsTab').onclick=()=>showPanel(1);
-let nowPanelIndex=0, nowPanelTimer=0, nowPagesTouching=false, nowTouchTimer=0;
+// Paging changes only the active tab; both panels retain the same geometry throughout.
+let nowPanelIndex=0, nowPanelTimer=0, nowPanelMoving=false, lyricFingerDown=false;
 function setNowPanel(index,force=false){
+  index=index===1?1:0;
   if(index===nowPanelIndex&&!force) return;
   nowPanelIndex=index;
-  const lyrics=index===1;
-  el('coverTab').classList.toggle('on',!lyrics); el('lyricsTab').classList.toggle('on',lyrics);
-  el('nowPage').classList.toggle('lyrics-mode',lyrics);
-  if(lyrics) syncLyrics(true);
+  const lyrics=index===1, page=el('nowPage');
+  page.dataset.panel=lyrics?'lyrics':'cover';
+  page.classList.remove('lyrics-mode');
+  el('coverTab').classList.toggle('on',!lyrics);
+  el('lyricsTab').classList.toggle('on',lyrics);
+  el('coverTab').setAttribute('aria-pressed',String(!lyrics));
+  el('lyricsTab').setAttribute('aria-pressed',String(lyrics));
+  if(lyrics){
+    // Native horizontal scrolling is finished before following the current lyric.
+    requestAnimationFrame(()=>{if(nowPanelIndex===1&&!nowPanelMoving){syncLyrics();startLyricFrame();}});
+  }
 }
 function settleNowPanel(){
   clearTimeout(nowPanelTimer);
-  if(nowPagesTouching) return;
-  const w=el('nowPages').clientWidth||1;
-  setNowPanel(el('nowPages').scrollLeft>w*0.5?1:0);
+  nowPanelMoving=false;
+  delete el('nowPage').dataset.paging;
+  const pager=el('nowPages'), w=pager.clientWidth;
+  if(w) setNowPanel(Math.round(pager.scrollLeft/w),true);
 }
-el('nowPages').addEventListener('scroll',()=>{
+function restoreNowPanel(){
   clearTimeout(nowPanelTimer);
-  nowPanelTimer=setTimeout(settleNowPanel,90);
+  nowPanelMoving=false;
+  delete el('nowPage').dataset.paging;
+  const pager=el('nowPages');
+  pager.scrollLeft=pager.clientWidth*nowPanelIndex;
+  setNowPanel(nowPanelIndex,true);
+  syncLyrics(true);
+}
+function showPanel(index){
+  index=index===1?1:0;
+  if(index===1) syncLyrics(true); // Centre while the lyric panel is still offscreen.
+  const pager=el('nowPages'), left=pager.clientWidth*index;
+  if(Math.abs(pager.scrollLeft-left)<1){settleNowPanel();return;}
+  nowPanelMoving=true;
+  el('nowPage').dataset.paging='true';
+  pager.scrollTo({left,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+}
+el('coverTab').onclick=()=>showPanel(0);
+el('lyricsTab').onclick=()=>showPanel(1);
+el('nowPages').addEventListener('scroll',()=>{
+  if(!nowPanelMoving){nowPanelMoving=true;el('nowPage').dataset.paging='true';}
+  clearTimeout(nowPanelTimer);
+  nowPanelTimer=setTimeout(settleNowPanel,140);
 },{passive:true});
 el('nowPages').addEventListener('scrollend',settleNowPanel,{passive:true});
-// 手指还按在屏幕上时不切换封面/歌词模式，避免拖动途中整块布局变化造成“抽搐”。
-['touchstart','pointerdown'].forEach(ev=>el('nowPages').addEventListener(ev,()=>{nowPagesTouching=true;clearTimeout(nowTouchTimer);},{passive:true}));
-['touchend','touchcancel','pointerup','pointercancel'].forEach(ev=>el('nowPages').addEventListener(ev,()=>{nowPagesTouching=false;clearTimeout(nowTouchTimer);nowTouchTimer=setTimeout(settleNowPanel,120);},{passive:true}));
-['touchstart','touchmove','pointerdown'].forEach(ev=>el('lyrics').addEventListener(ev,()=>{lyricTouchUntil=Date.now()+4000;},{passive:true}));
-el('lyrics').addEventListener('wheel',()=>{lyricTouchUntil=Date.now()+4000;},{passive:true});
+// Do not preventDefault or lock pan-y: a swipe beginning on lyrics must reach the pager.
+// Touch Events are the sole finger lifecycle on iOS; pointercancel is not a finger lift.
+el('nowPages').addEventListener('touchstart',()=>{
+  if(nowPanelIndex===0) syncLyrics(true);
+},{passive:true});
+const holdLyrics=()=>{lyricTouchUntil=Date.now()+4000;};
+el('lyrics').addEventListener('touchstart',()=>{lyricFingerDown=true;holdLyrics();},{passive:true});
+el('lyrics').addEventListener('touchmove',holdLyrics,{passive:true});
+for(const event of ['touchend','touchcancel']) el('lyrics').addEventListener(event,()=>{lyricFingerDown=false;holdLyrics();},{passive:true});
+el('lyrics').addEventListener('wheel',holdLyrics,{passive:true});
+window.addEventListener('resize',()=>{if(el('nowPage').classList.contains('on')) restoreNowPanel();},{passive:true});
+document.addEventListener('visibilitychange',()=>{
+  lyricFingerDown=false;
+  if(!document.hidden){if(el('nowPage').classList.contains('on')) settleNowPanel();startLyricFrame();}
+});
 document.addEventListener('keydown',event=>{if(event.key==='Escape') closeNow();});
 for (const event of ['timeupdate','loadedmetadata','durationchange','play','pause','emptied','ended']) audio.addEventListener(event,syncNow);
 // WKWebView 在首次播放前注册的 mediaSession 动作可能被丢弃，播放开始后重新绑定一次，确保上一首/下一首/拖动进度可用。
@@ -2877,7 +2916,8 @@ if (location.search.includes('selftest=1')){
   var aaTargets = [];
   (function autoAnimateInit() {
     if (reduce || !window.autoAnimate) return;
-    var ids = ['list', 'libraryLists', 'queueList', 'savedLists', 'tabs', 'lyrics', 'batchTools'];
+    // 歌词使用自己的高亮/跟随逻辑；列表 FLIP 会变换滚动容器，干扰横向切页与纵向惯性滚动。
+    var ids = ['list', 'libraryLists', 'queueList', 'savedLists', 'tabs', 'batchTools'];
     for (var i = 0; i < ids.length; i++) {
       var node = document.getElementById(ids[i]);
       if (!node) continue;
@@ -3037,17 +3077,21 @@ if (location.search.includes('selftest=1')){
     document.addEventListener('pointerdown', unlock, { passive: true });
     audioEl.addEventListener('play', function () {
       unlock();
-      if (page.classList.contains('on')) start();
+      updateVisualization();
     });
 
-    /* 打开/关闭播放页时启停 rAF，省电 */
-    var obs = new MutationObserver(function () {
-      if (page.classList.contains('on')) start(); else stop();
-    });
-    obs.observe(page, { attributes: true, attributeFilter: ['class'] });
+    function updateVisualization() {
+      if (!document.hidden && page.classList.contains('on') && page.dataset.panel !== 'lyrics' && !page.hasAttribute('data-paging') && !audioEl.paused) start();
+      else stop();
+    }
+    /* Offscreen or scrolling panels do not spend frames painting the spectrum. */
+    var obs = new MutationObserver(updateVisualization);
+    obs.observe(page, { attributes: true, attributeFilter: ['class','data-panel','data-paging'] });
+    for (var event of ['pause','ended']) audioEl.addEventListener(event, updateVisualization);
+    document.addEventListener('visibilitychange', updateVisualization);
     window.addEventListener('resize', function () { if (running) sizeCanvas(); }, { passive: true });
 
-    if (page.classList.contains('on')) start();
+    updateVisualization();
   })();
 })();
 
