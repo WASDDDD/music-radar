@@ -12,6 +12,7 @@ public final class Playback {
     private var media: [String: MRMediaFile] = [:]        // token -> media
     private var mediaOrder: [String] = []                 // token 插入顺序（限制常驻数量，供淘汰判断“正在播放”）
     private let mediaKeep = 32
+    private var playingToken: String?
     private var inflight: [String: DispatchSemaphore] = [:] // "source:id" -> 进行中的等待信号
     private var waiters: [String: Int] = [:]                // "source:id" -> 等待该请求的并发数（用于广播唤醒）
     private var lastError: [String: MRPlaybackError] = [:]
@@ -19,10 +20,10 @@ public final class Playback {
     /// 音频缓存总容量上限（超出后按修改时间淘汰最旧文件，正在播放的文件永不删除）。
     public var cacheLimitBytes: Int64 = 1200 * 1024 * 1024
 
-    private init() {
+    init(cacheDirectory: URL? = nil) {
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        cacheDir = base.appendingPathComponent("MusicRadarAudio", isDirectory: true)
+        cacheDir = cacheDirectory ?? base.appendingPathComponent("MusicRadarAudio", isDirectory: true)
         try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
         loadManifest()
     }
@@ -61,7 +62,7 @@ public final class Playback {
         mediaOrder.append(token)
         while mediaOrder.count > mediaKeep {
             let old = mediaOrder.removeFirst()
-            if old != token { media.removeValue(forKey: old) }
+            if old != token && old != playingToken { media.removeValue(forKey: old) }
         }
     }
 
@@ -636,6 +637,16 @@ public final class Playback {
         if let f = failure { throw f }
         let reason = meta.reason.isEmpty ? "未找到可用音源" : meta.reason
         throw MRPlaybackError(reason + "；未找到歌手、曲名和时长一致的免费完整音源", "RIGHTS_REQUIRED")
+    }
+
+    /// Keep the currently loaded player token alive while batch downloads rotate the token pool.
+    public func pinMedia(_ token: String?) {
+        lock.lock(); defer { lock.unlock() }
+        let next = token.flatMap { media[$0] == nil ? nil : $0 }
+        if let previous = playingToken, previous != next, !mediaOrder.contains(previous) {
+            media.removeValue(forKey: previous)
+        }
+        playingToken = next
     }
 
     public func getMedia(_ token: String?) -> MRMediaFile? {

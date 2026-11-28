@@ -37,6 +37,7 @@ public struct MRPlayMeta {
 }
 
 public struct MRPlaybackInput {
+    public init() {}
     public var source = ""
     public var id = ""
     public var name = ""

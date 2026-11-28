@@ -17,6 +17,8 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
     private let port: UInt16
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
     private var webView: WKWebView!
+    private lazy var songDownloads = SongDownloadCoordinator(presenter: self)
+    private var downloadPage = 0
 
     // 锁屏 / 控制中心 / 耳机键
     private var remoteConfigured = false
@@ -49,6 +51,7 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
             forMainFrameOnly: true
         ))
         cfg.userContentController.add(WeakScriptHandler(self), name: "mrHost")
+        cfg.userContentController.add(WeakScriptHandler(self), name: "mrDownload")
 
         let wv = WKWebView(frame: .zero, configuration: cfg)
         wv.navigationDelegate = self
@@ -101,7 +104,21 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
     }
 
     @objc private func reload() {
+        resetDownloads()
         webView.reload()
+    }
+
+    private func resetDownloads() {
+        downloadPage += 1
+        songDownloads.cancelForPageReset()
+    }
+
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        resetDownloads()
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        resetDownloads()
     }
 
     private func pushInsets() {
@@ -138,7 +155,7 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
       if (window.MRHost) { return; }
       function send(o){ try { window.webkit.messageHandlers.mrHost.postMessage(o); } catch(e){} }
       window.MRHost = {
-        updateFull: function(t,a,p,c,d,pos,l,qc,qi){ send({op:'updateFull',title:t||'',artist:a||'',playing:!!p,cover:c||'',dur:d||0,pos:pos||0,liked:l?1:0,qcount:qc||0,qindex:qi||0}); },
+        updateFull: function(t,a,p,c,d,pos,l,qc,qi,m){ send({op:'updateFull',title:t||'',artist:a||'',playing:!!p,cover:c||'',dur:d||0,pos:pos||0,liked:l?1:0,qcount:qc||0,qindex:qi||0,media:m||''}); },
         update: function(t,a,p){ send({op:'update',title:t||'',artist:a||'',playing:!!p}); },
         idle: function(){ send({op:'idle'}); }
       };
@@ -146,9 +163,29 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
     """
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "mrDownload" {
+            guard message.frameInfo.isMainFrame,
+                  let origin = message.frameInfo.request.url,
+                  origin.scheme == "http", origin.host == "127.0.0.1", origin.port == Int(port),
+                  let body = message.body as? [String: Any] else { return }
+            let generation = downloadPage
+            songDownloads.handle(body) { [weak self] result in
+                guard let self = self, self.downloadPage == generation,
+                      let data = try? JSONSerialization.data(withJSONObject: result, options: [.fragmentsAllowed]),
+                      let json = String(data: data, encoding: .utf8) else { return }
+                self.webView?.evaluateJavaScript("window.__mrDownloadEvent && window.__mrDownloadEvent(\(json));", completionHandler: nil)
+            }
+            return
+        }
         guard message.name == "mrHost", let body = message.body as? [String: Any] else { return }
         let op = body["op"] as? String ?? ""
+        if op == "updateFull" {
+            let mediaPath = body["media"] as? String ?? ""
+            let token = mediaPath.range(of: "^/media/[a-f0-9]{36}$", options: .regularExpression) == nil ? nil : String(mediaPath.dropFirst(7))
+            Playback.shared.pinMedia(token)
+        }
         if op == "idle" {
+            Playback.shared.pinMedia(nil)
             updateNowPlaying(title: "", artist: "", playing: false, cover: "",
                              duration: 0, position: 0, clear: true)
             return

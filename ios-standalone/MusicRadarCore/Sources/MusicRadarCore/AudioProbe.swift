@@ -114,6 +114,7 @@ public enum AudioProbe {
         let b = [UInt8](data.prefix(12))
         guard b.count >= 12 else { return "mp3" }
         if b[0] == 0x49 && b[1] == 0x44 && b[2] == 0x33 { return "mp3" }
+        if b[0] == 0xFF && (b[1] & 0xF6) == 0xF0 { return "aac" } // ADTS, not MPEG audio
         if b[0] == 0xFF && (b[1] & 0xE0) == 0xE0 { return "mp3" }
         if b[0] == 0x66 && b[1] == 0x4C && b[2] == 0x61 && b[3] == 0x43 { return "flac" }
         if b[4] == 0x66 && b[5] == 0x74 && b[6] == 0x79 && b[7] == 0x70 { return "m4a" }
