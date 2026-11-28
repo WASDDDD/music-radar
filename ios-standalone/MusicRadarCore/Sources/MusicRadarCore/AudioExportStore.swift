@@ -37,7 +37,8 @@ public final class AudioExportStore {
         }
         let handle = try FileHandle(forReadingFrom: source)
         defer { try? handle.close() }
-        let header = try handle.read(upToCount: 12) ?? Data()
+        // Keep the core package compatible with its iOS 13.0 deployment target.
+        let header = handle.readData(ofLength: 12)
         guard AudioProbe.looksLikeAudio(header) else {
             throw MRPlaybackError("返回内容不是可识别的音频文件", "INVALID_AUDIO")
         }
