@@ -15,6 +15,7 @@
 - 内置同一套前端 `index.html`（381412 字节）
 - App 图标：橙红渐变 + 白色音符（`Assets.xcassets/AppIcon.appiconset`）
 - 后台音频：`UIBackgroundModes=audio` + `AVAudioSession .playback`，并对 WKWebView 私有键 `_allowBackgroundMediaPlayback` 做 `responds(to:)` 探测，缺失时安全跳过
+- 歌单持久化：个人歌单 / 续播书签 / 导入歌单引用在写入 localStorage 的同时镜像到 App 容器的 `Application Support/MusicRadar/mr-store.json`（`MusicRadarCore.PersistentKeyValueStore`），启动时回灌。退出重开不再丢失。
 
 ## 安装
 
