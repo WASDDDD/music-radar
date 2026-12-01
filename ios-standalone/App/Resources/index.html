@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- 仅允许本页面的音乐播放器脚本，阻止托管平台注入的推广浮层。修改脚本后须重算 SHA-256。 -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-0eYTyaFYCwlIdpHCkGtTkuhMrhYMgoKd0nxGsX96VfE=' 'sha256-jEtGqj+tgyFRszRP2B3i5+DJiETuRq5ZiGZeqx3z3RY=' 'sha256-9thQOp4Am3Y+7OieSI6UiG+9O1WyN+KJ+t4akxKE4Xs=' 'sha256-2gsm/AM3mwiFD7fvTRkct7BpD7G//pUlK4hWga7pOBI=' 'sha256-ibfYvONs1wFqwPna4i5DI06M/oMtfbHy91rM8+yc/EA='; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-0eYTyaFYCwlIdpHCkGtTkuhMrhYMgoKd0nxGsX96VfE=' 'sha256-JtIub9JYxG4adkgBqqmwocCP7PFTVSokN1/rb2z+rvc=' 'sha256-9thQOp4Am3Y+7OieSI6UiG+9O1WyN+KJ+t4akxKE4Xs=' 'sha256-2gsm/AM3mwiFD7fvTRkct7BpD7G//pUlK4hWga7pOBI=' 'sha256-ibfYvONs1wFqwPna4i5DI06M/oMtfbHy91rM8+yc/EA='; object-src 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#090b12">
 <title>音乐雷达 · 中文音乐</title>
@@ -2969,7 +2969,7 @@ async function applyCoverTint(url) {
 /* 歌单/列表封面也顺手取色，进播放页时先有近似色 */
 window.__mrApplyCoverTint = applyCoverTint;
 const resumeAtStart=getResume();
-if(resumeAtStart)showPersonal(resumeAtStart.playlist.id);else loadChart();
+paintLibrary();if(resumeAtStart)showPersonal(resumeAtStart.playlist.id);else loadChart();
 
 // 自测：?selftest=1 时自动加载第一首的元数据，验证音频链路（不自动播放）
 if (location.search.includes('selftest=1')){
