@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- 仅允许本页面的音乐播放器脚本，阻止托管平台注入的推广浮层。修改脚本后须重算 SHA-256。 -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-0eYTyaFYCwlIdpHCkGtTkuhMrhYMgoKd0nxGsX96VfE=' 'sha256-d2mdKnZBxjlZWRWcyPlyNC64JFFdxVkGZSCmloLDhfE=' 'sha256-9thQOp4Am3Y+7OieSI6UiG+9O1WyN+KJ+t4akxKE4Xs=' 'sha256-2gsm/AM3mwiFD7fvTRkct7BpD7G//pUlK4hWga7pOBI=' 'sha256-ibfYvONs1wFqwPna4i5DI06M/oMtfbHy91rM8+yc/EA='; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-0eYTyaFYCwlIdpHCkGtTkuhMrhYMgoKd0nxGsX96VfE=' 'sha256-jn0S4PnLGDuVwcf/R0R9dE71ze7aDSWQsKV04f942mc=' 'sha256-9thQOp4Am3Y+7OieSI6UiG+9O1WyN+KJ+t4akxKE4Xs=' 'sha256-2gsm/AM3mwiFD7fvTRkct7BpD7G//pUlK4hWga7pOBI=' 'sha256-Pf+kdkK81Ejw2KCIO4zm6shsvuAPJp7bkRPywbo/sDI='; object-src 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#090b12">
 <title>音乐雷达 · 中文音乐</title>
@@ -2577,32 +2577,67 @@ el('plCover').onclick=openNow; el('plTitle').parentElement.onclick=openNow;
 el('nowPlay').onclick=()=>el('play').click();
 el('nowPrev').onclick=()=>changeTrack(-1); el('nowNext').onclick=()=>changeTrack(1);
 el('nowLoop').onclick=()=>{ loopMode=(loopMode+1)%3; paintLoop(); toast(['顺序播放','列表循环','单曲循环'][loopMode]); };
-function renderQueue(){
+function queueTracksNow(){
   const pl=curPlaylist>=0?queuePlaylists[curPlaylist]:null;
-  const tracks=pl?pl.tracks:playingQueue;
+  return pl?pl.tracks:playingQueue;
+}
+function escHtml(v){
+  return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+const QUEUE_PAGE = 80;
+let queueRendered = 0;
+function appendQueueRows(){
+  const tracks=queueTracksNow();
+  const activeHere=(curPlaylist>=0&&curPlaylist===playingPlaylist);
+  const end=Math.min(tracks.length, queueRendered+QUEUE_PAGE);
+  if(end<=queueRendered)return;
+  let html='';
+  for(let k=queueRendered;k<end;k++){
+    const it=tracks[k]||{};
+    const cur=(activeHere&&k===playingIndex);
+    html+='<button type="button" class="queue-item'+(cur?' cur':'')+'" data-i="'+k+'">'
+        +'<span class="qi-no">'+(cur?'▶':String(k+1).padStart(2,'0'))+'</span>'
+        +'<span class="qi-name">'+escHtml(it.name||'未命名')+'</span>'
+        +'<span class="qi-art">'+escHtml(it.artist||'')+'</span></button>';
+  }
+  el('queueList').insertAdjacentHTML('beforeend',html);
+  queueRendered=end;
+}
+function renderQueue(reset=true){
+  const tracks=queueTracksNow();
   const n=queuePlaylists.length;
   el('queueCount').textContent=tracks.length+' 首';
-  if(el('queueTitle'))el('queueTitle').textContent= pl ? (n>1?(pl.title+' · '+(curPlaylist+1)+'/'+n):pl.title) : '播放列表';
+  if(el('queueTitle'))el('queueTitle').textContent= curPlaylist>=0 ? (n>1?((queuePlaylists[curPlaylist].title)+' · '+(curPlaylist+1)+'/'+n):queuePlaylists[curPlaylist].title) : '播放列表';
   if(el('queuePrevPl'))el('queuePrevPl').style.visibility=n>1?'visible':'hidden';
   if(el('queueNextPl'))el('queueNextPl').style.visibility=n>1?'visible':'hidden';
-  const listEl=el('queueList'); listEl.innerHTML='';
-  const activeHere=(curPlaylist>=0&&curPlaylist===playingPlaylist);
-  tracks.forEach((it,i)=>{
-    const cur=(activeHere&&i===playingIndex);
-    const b=document.createElement('button'); b.type='button'; b.className='queue-item'+(cur?' cur':'');
-    b.innerHTML='<span class="qi-no">'+(cur?'▶':String(i+1).padStart(2,'0'))+'</span><span class="qi-name"></span><span class="qi-art"></span>';
-    b.querySelector('.qi-name').textContent=it.name||'未命名';
-    b.querySelector('.qi-art').textContent=it.artist||'';
-    b.onclick=()=>{ if(Date.now()<queueClickGuard)return; playingPlaylist=curPlaylist; playingQueue=tracks; playingIndex=i; startTrack(it,i); closeQueue(); };
-    listEl.appendChild(b);
-  });
+  const listEl=el('queueList');
+  if(reset!==false){ listEl.innerHTML=''; queueRendered=0; listEl.scrollTop=0; }
+  appendQueueRows();
   updateQueueListHint();
 }
+(function(){
+  const listEl=el('queueList');
+  if(!listEl)return;
+  listEl.addEventListener('click',e=>{
+    if(Date.now()<queueClickGuard)return;
+    const row=e.target.closest('.queue-item');
+    if(!row)return;
+    const i=Number(row.dataset.i);
+    const tracks=queueTracksNow();
+    const it=tracks[i];
+    if(!it)return;
+    playingPlaylist=curPlaylist; playingQueue=tracks; playingIndex=i;
+    startTrack(it,i); closeQueue();
+  });
+  listEl.addEventListener('scroll',()=>{
+    if(listEl.scrollTop+listEl.clientHeight>=listEl.scrollHeight-200) appendQueueRows();
+  },{passive:true});
+})();
 function openQueue(){
   /* 先让面板进入可视区再渲染：auto-animate 对"不在视口内"的子元素会跳过动画 */
   el('queueSheet').classList.add('on');
   el('queueSheet').setAttribute('aria-hidden','false');
-  requestAnimationFrame(renderQueue);
+  requestAnimationFrame(()=>renderQueue(true));
 }
 function closeQueue(){ el('queueSheet').classList.remove('on'); el('queueSheet').setAttribute('aria-hidden','true'); }
 el('nowQueue').onclick=openQueue; el('queueClose').onclick=closeQueue;
@@ -3153,7 +3188,8 @@ if (location.search.includes('selftest=1')){
   (function autoAnimateInit() {
     if (reduce || !window.autoAnimate) return;
     // 歌词使用自己的高亮/跟随逻辑；列表 FLIP 会变换滚动容器，干扰横向切页与纵向惯性滚动。
-    var ids = ['list', 'libraryLists', 'queueList', 'savedLists', 'tabs', 'batchTools'];
+    // queueList 每次切换整表替换且可能有数百行，FLIP 开销随行数放大 → 不参与 auto-animate
+    var ids = ['list', 'libraryLists', 'savedLists', 'tabs', 'batchTools'];
     for (var i = 0; i < ids.length; i++) {
       var node = document.getElementById(ids[i]);
       if (!node) continue;
