@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- 仅允许本页面的音乐播放器脚本，阻止托管平台注入的推广浮层。修改脚本后须重算 SHA-256。 -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-0eYTyaFYCwlIdpHCkGtTkuhMrhYMgoKd0nxGsX96VfE=' 'sha256-4xUYuOe3ngbWCHFRawInR7q2YoGNPLF0gBNmpDEXWHs=' 'sha256-9thQOp4Am3Y+7OieSI6UiG+9O1WyN+KJ+t4akxKE4Xs=' 'sha256-2gsm/AM3mwiFD7fvTRkct7BpD7G//pUlK4hWga7pOBI=' 'sha256-ibfYvONs1wFqwPna4i5DI06M/oMtfbHy91rM8+yc/EA='; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-0eYTyaFYCwlIdpHCkGtTkuhMrhYMgoKd0nxGsX96VfE=' 'sha256-d2mdKnZBxjlZWRWcyPlyNC64JFFdxVkGZSCmloLDhfE=' 'sha256-9thQOp4Am3Y+7OieSI6UiG+9O1WyN+KJ+t4akxKE4Xs=' 'sha256-2gsm/AM3mwiFD7fvTRkct7BpD7G//pUlK4hWga7pOBI=' 'sha256-ibfYvONs1wFqwPna4i5DI06M/oMtfbHy91rM8+yc/EA='; object-src 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#090b12">
 <title>音乐雷达 · 中文音乐</title>
@@ -2005,6 +2005,8 @@ el('searchMore').onclick=()=>loadSearchPage();
 
 let playingItem = null, playingQueue = [], playingIndex = -1;
 let queuePlaylists = [], curPlaylist = -1, playingPlaylist = -1, listMeta = {key:'',title:''};
+/* 横滑切换与点击互斥：滑动后短暂屏蔽行点击/背景关闭，避免抬起时误触重播 */
+let queueClickGuard = 0;
 let lyricLines = [], lyricIndex = -1, lyricRequest = 0, lyricController = null, lyricTouchUntil = 0, lyricRaf = 0;
 let previousFocus = null;
 /* 全面屏手势返回：交给原生调用 window.__mrBack()，面板打开时只关面板不退出 App */
@@ -2591,7 +2593,7 @@ function renderQueue(){
     b.innerHTML='<span class="qi-no">'+(cur?'▶':String(i+1).padStart(2,'0'))+'</span><span class="qi-name"></span><span class="qi-art"></span>';
     b.querySelector('.qi-name').textContent=it.name||'未命名';
     b.querySelector('.qi-art').textContent=it.artist||'';
-    b.onclick=()=>{ playingPlaylist=curPlaylist; playingQueue=tracks; playingIndex=i; startTrack(it,i); closeQueue(); };
+    b.onclick=()=>{ if(Date.now()<queueClickGuard)return; playingPlaylist=curPlaylist; playingQueue=tracks; playingIndex=i; startTrack(it,i); closeQueue(); };
     listEl.appendChild(b);
   });
   updateQueueListHint();
@@ -2606,11 +2608,32 @@ function closeQueue(){ el('queueSheet').classList.remove('on'); el('queueSheet')
 el('nowQueue').onclick=openQueue; el('queueClose').onclick=closeQueue;
 if(el('queuePrevPl'))el('queuePrevPl').onclick=()=>switchPlaylist(-1);
 if(el('queueNextPl'))el('queueNextPl').onclick=()=>switchPlaylist(1);
-(function(){const sheet=el('queueSheet');if(!sheet)return;let sx=0,sy=0,tr=false;
-  sheet.addEventListener('touchstart',e=>{if(e.touches.length!==1)return;tr=true;sx=e.touches[0].clientX;sy=e.touches[0].clientY;},{passive:true});
-  sheet.addEventListener('touchend',e=>{if(!tr)return;tr=false;const t=e.changedTouches[0];const dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.4){switchPlaylist(dx<0?1:-1);}},{passive:true});
+(function(){
+  const sheet=el('queueSheet'); if(!sheet)return;
+  let sx=0,sy=0,tr=false,swiped=false;
+  sheet.addEventListener('touchstart',e=>{
+    if(e.touches.length!==1)return;
+    tr=true;swiped=false;sx=e.touches[0].clientX;sy=e.touches[0].clientY;
+  },{passive:true});
+  sheet.addEventListener('touchmove',e=>{
+    if(!tr||e.touches.length!==1)return;
+    const dx=e.touches[0].clientX-sx, dy=e.touches[0].clientY-sy;
+    if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.2)swiped=true;
+  },{passive:true});
+  sheet.addEventListener('touchend',e=>{
+    if(!tr)return; tr=false;
+    const t=e.changedTouches&&e.changedTouches[0]; if(!t)return;
+    const dx=t.clientX-sx, dy=t.clientY-sy;
+    const horizontal=Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.4;
+    if(!horizontal||!swiped)return;
+    /* 先装护栏再切：抬起位置的行会收到一次 click，必须吞掉，否则会重播那一行 */
+    queueClickGuard=Date.now()+450;
+    if(e.cancelable)e.preventDefault();
+    switchPlaylist(dx<0?1:-1);
+  },{passive:false});
+  sheet.addEventListener('touchcancel',()=>{tr=false;swiped=false;},{passive:true});
 })();
-el('queueSheet').addEventListener('click',e=>{ if(e.target===el('queueSheet'))closeQueue(); });
+el('queueSheet').addEventListener('click',e=>{ if(Date.now()<queueClickGuard)return; if(e.target===el('queueSheet'))closeQueue(); });
 el('nowDownload').onclick=()=>downloadSong(playingItem,el('nowDownload'));
 el('lyricDockPlay').onclick=()=>el('play').click();
 el('lyricMode').onclick=()=>{
