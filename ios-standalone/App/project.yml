@@ -25,7 +25,7 @@ targets:
         INFOPLIST_FILE: Info.plist
         PRODUCT_NAME: MusicRadar
         MARKETING_VERSION: "1.1"
-        CURRENT_PROJECT_VERSION: "7"
+        CURRENT_PROJECT_VERSION: "8"
         CODE_SIGNING_ALLOWED: NO
         CODE_SIGNING_REQUIRED: NO
         CODE_SIGN_IDENTITY: ""
