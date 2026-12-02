@@ -20,6 +20,11 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
     private lazy var songDownloads = SongDownloadCoordinator(presenter: self)
     private var downloadPage = 0
 
+    /// 原生落盘镜像：个人歌单 / 续播书签 / 导入歌单引用。
+    /// WKWebView 的 localStorage 在 iOS 上进程被杀时不可靠落盘，故用此文件做权威副本。
+    private let store = PersistentKeyValueStore()
+    private static let syncKeys = ["mr.personal.v1", "mr.personal.resume.v1", "mr.playlists"]
+
     // 锁屏 / 控制中心 / 耳机键
     private var remoteConfigured = false
     private var artworkCache: [String: MPMediaItemArtwork] = [:]
@@ -44,14 +49,23 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
         cfg.preferences.javaScriptCanOpenWindowsAutomatically = false
+        // 显式使用持久化数据仓库（这也是默认值），避免后续被误改成非持久化。
+        cfg.websiteDataStore = WKWebsiteDataStore.default()
         // 注入原生桥：页面里的 window.MRHost 会推送到锁屏/控制中心
         cfg.userContentController.addUserScript(WKUserScript(
             source: ViewController.hostBridgeJS,
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         ))
+        // 启动时把原生存储回灌进 localStorage；并劫持三类歌单键的写入同步到原生文件。
+        cfg.userContentController.addUserScript(WKUserScript(
+            source: storeBridgeScript(),
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        ))
         cfg.userContentController.add(WeakScriptHandler(self), name: "mrHost")
         cfg.userContentController.add(WeakScriptHandler(self), name: "mrDownload")
+        cfg.userContentController.add(WeakScriptHandler(self), name: "mrStore")
 
         let wv = WKWebView(frame: .zero, configuration: cfg)
         wv.navigationDelegate = self
@@ -132,6 +146,7 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         pushInsets()
+        migrateLocalStorageToStore()
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -145,6 +160,34 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
     private func showError(_ error: Error) {
         let alert = UIAlertController(title: "加载失败", message: error.localizedDescription + "\n请点右上角刷新重试", preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "好", style: .default))
+        present(alert, animated: true)
+    }
+
+    // MARK: - JS 对话框（window.confirm / alert / prompt）
+    // WKWebView 默认不实现这些，window.confirm() 会直接返回 false，
+    // 导致页面的「删除歌单 / 移除歌曲」等确认操作被静默取消。补上原生弹窗。
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "取消", style: .cancel) { _ in completionHandler(false) })
+        alert.addAction(UIAlertAction(title: "确定", style: .default) { _ in completionHandler(true) })
+        present(alert, animated: true)
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        let alert = UIAlertController(title: "提示", message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "好", style: .default) { _ in completionHandler() })
+        present(alert, animated: true)
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptPromptWithMessage message: String, defaultText: String?,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
+        let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+        alert.addTextField { $0.text = defaultText }
+        alert.addAction(UIAlertAction(title: "取消", style: .cancel) { _ in completionHandler(nil) })
+        alert.addAction(UIAlertAction(title: "确定", style: .default) { _ in completionHandler(alert.textFields?.first?.text) })
         present(alert, animated: true)
     }
 
@@ -162,7 +205,108 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
     })();
     """
 
+    // MARK: - 歌单原生持久化桥
+
+    /// 生成 documentStart 注入脚本：先按原生快照回灌 localStorage，再劫持白名单键的写入。
+    private func storeBridgeScript() -> String {
+        let snapshot = store.snapshot()
+        var seed: [String: String] = [:]
+        for key in ViewController.syncKeys {
+            if let value = snapshot[key] { seed[key] = value }
+        }
+        let seedJSON = (try? JSONSerialization.data(withJSONObject: seed, options: []))
+            .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        let keysJSON = (try? JSONSerialization.data(withJSONObject: ViewController.syncKeys, options: []))
+            .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+        return """
+        (function(){
+          try{
+            var seed = \(seedJSON);
+            var keys = \(keysJSON);
+            var allowed = {};
+            for (var i=0;i<keys.length;i++){ allowed[keys[i]] = true; }
+            // 1) 先把原生快照覆盖进本 origin 的 localStorage（以原生为权威）
+            for (var s=0;s<keys.length;s++){
+              var sk = keys[s];
+              if (Object.prototype.hasOwnProperty.call(seed, sk)) {
+                try { window.localStorage.setItem(sk, seed[sk]); } catch(e){}
+              }
+            }
+            // 2) 再劫持写入，把歌单相关键的变化即时同步到原生存储
+            var proto = window.Storage && window.Storage.prototype;
+            if (proto && !proto.__mrStorePatched) {
+              proto.__mrStorePatched = true;
+              var post = function(op, key, value){
+                try { window.webkit.messageHandlers.mrStore.postMessage({op:op, key:key, value:value}); } catch(e){}
+              };
+              var origSet = proto.setItem;
+              var origRemove = proto.removeItem;
+              var origClear = proto.clear;
+              proto.setItem = function(key, value){
+                var r = origSet.apply(this, arguments);
+                try { if (allowed[key]) post('set', key, String(value)); } catch(e){}
+                return r;
+              };
+              proto.removeItem = function(key){
+                var r = origRemove.apply(this, arguments);
+                try { if (allowed[key]) post('remove', key); } catch(e){}
+                return r;
+              };
+              proto.clear = function(){
+                var r = origClear.apply(this, arguments);
+                try { post('clear'); } catch(e){}
+                return r;
+              };
+            }
+          }catch(e){}
+        })();
+        """
+    }
+
+    /// 处理页面推来的歌单存储变更。
+    private func handleStoreMessage(_ body: Any) {
+        guard let dict = body as? [String: Any] else { return }
+        let op = dict["op"] as? String ?? ""
+        let key = dict["key"] as? String ?? ""
+        switch op {
+        case "set":
+            guard ViewController.syncKeys.contains(key),
+                  let value = dict["value"] as? String,
+                  value.utf8.count <= PersistentKeyValueStore.maxValueBytes else { return }
+            store.set(value, for: key)
+        case "remove":
+            guard ViewController.syncKeys.contains(key) else { return }
+            store.remove(key)
+        case "clear":
+            store.removeAll()
+        default:
+            break
+        }
+    }
+
+    /// 首次升级后的兜底：把仍残留在 WebView localStorage 里的旧数据落进原生存储。
+    private func migrateLocalStorageToStore() {
+        let keysJSON = (try? JSONSerialization.data(withJSONObject: ViewController.syncKeys, options: []))
+            .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+        let js = """
+        (function(){ var out={}; var keys=\(keysJSON); for (var i=0;i<keys.length;i++){ try{ var v=window.localStorage.getItem(keys[i]); if(v!==null) out[keys[i]]=v; }catch(e){} } return JSON.stringify(out); })();
+        """
+        webView?.evaluateJavaScript(js) { [weak self] result, _ in
+            guard let self = self,
+                  let json = result as? String,
+                  let data = json.data(using: .utf8),
+                  let dict = (try? JSONSerialization.jsonObject(with: data)) as? [String: String] else { return }
+            for (key, value) in dict where ViewController.syncKeys.contains(key) {
+                self.store.set(value, for: key)
+            }
+        }
+    }
+
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "mrStore" {
+            handleStoreMessage(message.body)
+            return
+        }
         if message.name == "mrDownload" {
             guard message.frameInfo.isMainFrame,
                   let origin = message.frameInfo.request.url,
