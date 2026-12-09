@@ -9,7 +9,7 @@ public final class HTTPServer {
     private var listener: NWListener?
     private let queue = DispatchQueue(label: "musicradar.http", attributes: .concurrent)
     public private(set) var port: UInt16 = 0
-    public var version = "2.0-ios"
+    public var version = "2.1-ios"
 
     public init(port: UInt16 = 18772, assets: @escaping AssetProvider) {
         self.requestedPort = port
@@ -123,6 +123,7 @@ public final class HTTPServer {
         if path == "/.netlify/functions/lyric" { handleLyric(conn, params, head); return }
         if path == "/.netlify/functions/playlist" { handlePlaylist(conn, params, head); return }
         if path == "/img" { handleImage(conn, params, head); return }
+        if path == "/api/dns" { handleDNS(conn, params, head); return }
         if path.hasPrefix("/media/") { handleMedia(conn, String(path.dropFirst(7)), headers, head); return }
         send(conn, 404, "application/json; charset=utf-8", data("{\"error\":\"Not Found\"}"), head: head)
     }
@@ -184,6 +185,18 @@ public final class HTTPServer {
         } catch {
             sendJSON(conn, 502, ["error": String(describing: error)], head: head)
         }
+    }
+
+    /// 诊断用：看某个域名「系统解析」与「DoH 兜底」分别拿到什么，方便在手机上定位解析问题。
+    private func handleDNS(_ conn: NWConnection, _ p: [String: String], _ head: Bool) {
+        let host = (p["host"] ?? "kw-er.kuwo.cn").trimmingCharacters(in: .whitespaces)
+        guard host.range(of: "^[a-zA-Z0-9.-]{3,80}$", options: .regularExpression) != nil else {
+            sendJSON(conn, 400, ["error": "无效的域名"], head: head); return
+        }
+        let sys = CDNResolver.systemOnly(host)
+        let all = CDNResolver.ips(for: host)
+        sendJSON(conn, 200, ["host": host, "system": sys, "resolved": all,
+                             "dohUsed": sys.isEmpty && !all.isEmpty], head: head)
     }
 
     private func handleImage(_ conn: NWConnection, _ p: [String: String], _ head: Bool) {
