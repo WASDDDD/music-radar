@@ -13,6 +13,8 @@ public final class Playback {
     private var mediaOrder: [String] = []                 // token 插入顺序（限制常驻数量，供淘汰判断“正在播放”）
     private let mediaKeep = 32
     private var playingToken: String?
+    /// 下一首预取的 token：与 playingToken 一样受保护，避免在曲末切换前被淘汰。
+    private var nextToken: String?
     private var inflight: [String: DispatchSemaphore] = [:] // "source:id" -> 进行中的等待信号
     private var waiters: [String: Int] = [:]                // "source:id" -> 等待该请求的并发数（用于广播唤醒）
     private var lastError: [String: MRPlaybackError] = [:]
@@ -62,7 +64,7 @@ public final class Playback {
         mediaOrder.append(token)
         while mediaOrder.count > mediaKeep {
             let old = mediaOrder.removeFirst()
-            if old != token && old != playingToken { media.removeValue(forKey: old) }
+            if old != token && old != playingToken && old != nextToken { media.removeValue(forKey: old) }
         }
     }
 
@@ -647,6 +649,12 @@ public final class Playback {
             media.removeValue(forKey: previous)
         }
         playingToken = next
+    }
+
+    /// 钉住「下一首」的媒体文件，供页面在曲末直接切 src（不依赖网络）。
+    public func pinNext(_ token: String?) {
+        lock.lock(); defer { lock.unlock() }
+        nextToken = token.flatMap { media[$0] == nil ? nil : $0 }
     }
 
     public func getMedia(_ token: String?) -> MRMediaFile? {

@@ -200,7 +200,10 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
       window.MRHost = {
         updateFull: function(t,a,p,c,d,pos,l,qc,qi,m){ send({op:'updateFull',title:t||'',artist:a||'',playing:!!p,cover:c||'',dur:d||0,pos:pos||0,liked:l?1:0,qcount:qc||0,qindex:qi||0,media:m||''}); },
         update: function(t,a,p){ send({op:'update',title:t||'',artist:a||'',playing:!!p}); },
-        idle: function(){ send({op:'idle'}); }
+        idle: function(){ send({op:'idle'}); },
+        arm: function(){ send({op:'arm'}); },
+        disarm: function(){ send({op:'disarm'}); },
+        prefetch: function(m){ send({op:'prefetch',media:m||''}); }
       };
     })();
     """
@@ -330,8 +333,25 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
         }
         if op == "idle" {
             Playback.shared.pinMedia(nil)
+            Playback.shared.pinNext(nil)
             updateNowPlaying(title: "", artist: "", playing: false, cover: "",
                              duration: 0, position: 0, clear: true)
+            return
+        }
+        // 换曲窗口：曲末前后申请一段后台执行时间，避免进程被挂起导致本机服务不应答。
+        if op == "arm" {
+            armTransitionWindow()
+            return
+        }
+        if op == "disarm" {
+            endTransitionWindow()
+            return
+        }
+        if op == "prefetch" {
+            let path = body["media"] as? String ?? ""
+            let token = path.range(of: "^/media/[a-f0-9]{36}$", options: .regularExpression) == nil
+                ? nil : String(path.dropFirst(7))
+            Playback.shared.pinNext(token)
             return
         }
         let title = body["title"] as? String ?? ""
@@ -342,6 +362,13 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
         let pos = (body["pos"] as? NSNumber)?.doubleValue ?? 0   // 毫秒
         let qcount = (body["qcount"] as? NSNumber)?.intValue ?? 0
         let qindex = (body["qindex"] as? NSNumber)?.intValue ?? 0
+
+        // 换曲看门狗：只有「真的开始播新歌」才释放后台窗口，取曲途中不能放。
+        if title != lastTitle { lastTitle = title }
+        if playing && title != lastPlayingTitle { lastPlayingTitle = title; endTransitionWindow() }
+        lastRemaining = dur > 0 ? max(0, (dur - pos) / 1000.0) : 0
+        lastPlaying = playing
+
         if title.isEmpty && artist.isEmpty && !playing {
             updateNowPlaying(title: "", artist: "", playing: false, cover: "",
                              duration: 0, position: 0, clear: true)
@@ -413,6 +440,78 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
                 MPNowPlayingInfoCenter.default().nowPlayingInfo = info
             }
         }.resume()
+    }
+
+    // MARK: - 后台换曲窗口
+
+    /// 曲末换曲时 App 若被挂起，本机 HTTP 服务就没人应答，页面里的 fetch 会永远挂着。
+    /// 这里在换曲前后申请一段后台执行时间（最长 60 秒），并用看门狗兜底催一次换曲。
+    private var bgTask: UIBackgroundTaskIdentifier = .invalid
+    private var bgTimer: Timer?
+    private var advanceWatchdog: DispatchWorkItem?
+    private var watchdogRetries = 0
+    private var lastTitle = ""
+    private var lastPlayingTitle = ""
+    private var lastRemaining: Double = 0
+    private var lastPlaying = false
+
+    private func armTransitionWindow() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            self.advanceWatchdog?.cancel()
+            self.advanceWatchdog = nil
+            self.releaseBackgroundWindow()
+            self.bgTask = UIApplication.shared.beginBackgroundTask(withName: "mr-track-advance") { [weak self] in
+                self?.endTransitionWindow()
+            }
+            self.bgTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: false) { [weak self] _ in
+                self?.endTransitionWindow()
+            }
+            self.scheduleAdvanceWatchdog()
+        }
+    }
+
+    private func releaseBackgroundWindow() {
+        bgTimer?.invalidate()
+        bgTimer = nil
+        if bgTask != .invalid {
+            UIApplication.shared.endBackgroundTask(bgTask)
+            bgTask = .invalid
+        }
+    }
+
+    private func endTransitionWindow() {
+        advanceWatchdog?.cancel()
+        advanceWatchdog = nil
+        watchdogRetries = 0
+        releaseBackgroundWindow()
+    }
+
+    private func scheduleAdvanceWatchdog() {
+        let remaining = max(0, lastRemaining)
+        let target = lastPlayingTitle
+        let item = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
+            guard self.lastPlayingTitle == target else {
+                self.endTransitionWindow()
+                return
+            }
+            // 还停在原来那首：用户是主动暂停的话就别硬切。
+            if !self.lastPlaying && self.lastRemaining > 2 {
+                self.endTransitionWindow()
+                return
+            }
+            self.watchdogRetries += 1
+            self.eval("window.__mrNativeNext && window.__mrNativeNext()")
+            if self.watchdogRetries < 2 {
+                self.armTransitionWindow()   // 重新申请窗口并再排一次
+            } else {
+                self.endTransitionWindow()
+            }
+        }
+        advanceWatchdog = item
+        // 留 12 秒余量：取曲本身可能要 6~10 秒，太早催会打断正常换曲。
+        DispatchQueue.main.asyncAfter(deadline: .now() + remaining + 12, execute: item)
     }
 
     // MARK: - 锁屏/耳机键 → 页面
