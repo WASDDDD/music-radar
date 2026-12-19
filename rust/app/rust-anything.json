@@ -42,5 +42,6 @@
     "GET /.netlify/functions/playlist",
     "GET /.netlify/functions/search",
     "GET /.netlify/functions/unknown"
-  ]
+  ],
+  "lifted": true
 }

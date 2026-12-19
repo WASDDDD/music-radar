@@ -133,10 +133,10 @@ fn error_message(err: &str) -> String {
         "Error",
         "TimeoutError",
     ] {
-        if let Some(rest) = err.strip_prefix(class) {
-            if let Some(msg) = rest.strip_prefix(": ") {
-                return msg.to_string();
-            }
+        if let Some(rest) = err.strip_prefix(class)
+            && let Some(msg) = rest.strip_prefix(": ")
+        {
+            return msg.to_string();
         }
     }
     err.to_string()
@@ -425,13 +425,9 @@ fn encode_uri_component(s: &str) -> String {
 
 /// The playlist proxy: `fetch(url, {signal: AbortSignal.timeout(25000)})` then status + text.
 async fn playlist_fetch(url: &str) -> Result<(u16, String), String> {
-    static CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
+    static CLIENT: OnceLock<Result<httpc::Client, String>> = OnceLock::new();
     let client = CLIENT
-        .get_or_init(|| {
-            reqwest::Client::builder()
-                .build()
-                .map_err(|e| e.to_string())
-        })
+        .get_or_init(|| httpc::Client::builder().build().map_err(|e| e.to_string()))
         .as_ref()
         .map_err(|_| "fetch failed".to_string())?;
     let fut = async {
