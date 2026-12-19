@@ -12,6 +12,10 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios
+      - name: Rust probe tests (macOS host, objc2 AVFoundation)
+        run: |
+          set -o pipefail
+          cargo test --manifest-path rust/musicradar-ios/Cargo.toml --lib 2>&1 | tee /tmp/probe-test.log
       - name: Build the Rust backend (static library)
         run: |
           set -o pipefail
@@ -42,4 +46,6 @@ jobs:
         if: always()
         with:
           name: rust-ios-log
-          path: /tmp/rust-ios.log
+          path: |
+            /tmp/rust-ios.log
+            /tmp/probe-test.log
