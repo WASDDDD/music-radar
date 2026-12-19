@@ -641,6 +641,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "playback-rs",
+ "serde_json",
  "server-core",
  "tokio",
 ]

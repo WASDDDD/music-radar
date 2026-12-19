@@ -1,5 +1,4 @@
 import UIKit
-import MusicRadarCore
 
 /// Download preparation runs off the main thread. Files is opened once per request,
 /// and only its delegate callback is reported to the page as a completed save.
@@ -119,16 +118,15 @@ final class SongDownloadCoordinator: NSObject, UIDocumentPickerDelegate, UIAdapt
         let artist = item["artist"] as? String ?? "未知歌手"
         let source = item["source"] as? String ?? ""
         if ["netease", "tencent", "kugou", "kuwo"].contains(source) {
-            var input = MRPlaybackInput()
-            input.source = source; input.id = item["id"] as? String ?? ""
-            input.name = name; input.artist = artist
-            let result = try Playback.shared.resolve(input)
+            // The Rust backend resolves, verifies and caches the track (same engine as /playback).
+            let result = try RustBackend.resolve(source: source, id: item["id"] as? String ?? "",
+                                                 name: name, artist: artist)
             if job.cancelled { throw URLError(.cancelled) }
             guard result["verifiedFull"] as? Bool == true,
                   result["fullDecoded"] as? Bool == true, result["tailDecoded"] as? Bool == true,
                   let path = result["url"] as? String,
                   path.range(of: "^/media/[a-f0-9]{36}$", options: .regularExpression) != nil,
-                  let media = Playback.shared.getMedia(String(path.dropFirst(7))) else {
+                  let media = RustBackend.getMedia(String(path.dropFirst(7))) else {
                 throw MRPlaybackError("音频未通过完整核验或缓存已失效，请重试", "EXPORT_FILE")
             }
             return try job.store.stage(media.file, name: name, artist: artist)
@@ -145,15 +143,15 @@ final class SongDownloadCoordinator: NSObject, UIDocumentPickerDelegate, UIAdapt
         let handle = try FileHandle(forReadingFrom: incoming)
         let header = try handle.read(upToCount: 12) ?? Data()
         try? handle.close()
-        guard AudioProbe.looksLikeAudio(header) else {
+        guard RustBackend.looksLikeAudio(header: header) else {
             throw MRPlaybackError("音源未返回音频文件，请尝试其他音源", "INVALID_AUDIO")
         }
         // AVFoundation uses the actual container suffix while probing the download.
-        let typed = incoming.appendingPathExtension(AudioProbe.fileExtension(for: header))
+        let typed = incoming.appendingPathExtension(RustBackend.fileExtension(header: header))
         try FileManager.default.moveItem(at: incoming, to: typed)
         defer { try? FileManager.default.removeItem(at: typed) }
-        let probe = AudioProbe.probe(typed)
-        guard probe.hasAudio, probe.duration >= 10, probe.fullDecoded, probe.tailDecoded else {
+        guard let probe = RustBackend.probe(typed.path),
+              probe.hasAudio, probe.duration >= 10, probe.fullDecoded, probe.tailDecoded else {
             throw MRPlaybackError("音频未通过完整解码核验", "INVALID_AUDIO")
         }
         let expected = (item["duration"] as? NSNumber)?.doubleValue ?? 0
@@ -235,7 +233,7 @@ private final class RemoteAudioFetch: NSObject, URLSessionDownloadDelegate {
         let session = URLSession(configuration: cfg, delegate: self, delegateQueue: nil)
         defer { attach(nil); session.invalidateAndCancel() }
         var request = URLRequest(url: url)
-        request.setValue(Http.UA, forHTTPHeaderField: "User-Agent")
+        request.setValue(RustBackend.httpUA, forHTTPHeaderField: "User-Agent")
         let task = session.downloadTask(with: request)
         attach(task); task.resume()
         guard done.wait(timeout: .now() + 95) == .success else {

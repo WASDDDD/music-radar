@@ -8,11 +8,6 @@ jobs:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target-rust-ios
     steps:
       - uses: actions/checkout@v4
-      - name: Swift package tests
-        run: |
-          set -o pipefail
-          cd ios-standalone/MusicRadarCore
-          swift test 2>&1 | tee /tmp/swift-test.log
       - name: Rust toolchain (aarch64-apple-ios)
         uses: dtolnay/rust-toolchain@stable
         with:

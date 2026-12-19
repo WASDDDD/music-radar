@@ -28,8 +28,12 @@ typedef void (*MRadarProbeFn)(const char *path,
 /// Installs the AVFoundation probe (first call wins).
 void mradar_set_probe(MRadarProbeFn probe);
 
-/// Starts the HTTP backend on 127.0.0.1:port with `cache_dir` as its MUSIC_CACHE.
-/// Returns 0 when running, a negative error code otherwise.
+/// Sets the cache directory (MUSIC_CACHE) and builds the runtime: call before any other call.
+/// Returns 0 on success.
+int32_t mradar_init(const char *cache_dir);
+
+/// Starts the HTTP backend on 127.0.0.1:port. Returns 0 when running, a negative error code
+/// otherwise.
 int32_t mradar_start(uint16_t port, const char *cache_dir);
 
 /// Stops the HTTP backend.
@@ -37,6 +41,29 @@ void mradar_stop(void);
 
 /// The backend version, e.g. "rust-musicradar-ios 0.1.0".
 const char *mradar_version(void);
+
+/// `resolve({source, id, name, artist})`. `input` is a JSON object; the returned string (free
+/// with mradar_free_string) is the result object or `{"error": message, "code": code}`.
+char *mradar_resolve_json(const char *input);
+
+/// The media entry of a token: `{"file", "size", "mime"}` or `null`.
+char *mradar_get_media_json(const char *token);
+
+/// Probes an audio file through the AVFoundation hook: `{"duration", "codec", "mime",
+/// "hasAudio", "fullDecoded", "tailDecoded"}` or `{"error": ...}`.
+char *mradar_probe_json(const char *path);
+
+/// Frees a string returned by the JSON functions above.
+void mradar_free_string(char *s);
+
+/// No-op kept for the app's pinMedia calls; returns 0.
+int32_t mradar_pin_media(const char *token);
+
+/// Container extension implied by an audio header ("mp3", "aac", "flac", "m4a", "ogg", "wav").
+const char *mradar_file_extension(const uint8_t *header, int32_t len);
+
+/// 1 when the header bytes look like an audio container, else 0.
+int32_t mradar_looks_like_audio(const uint8_t *header, int32_t len);
 
 #ifdef __cplusplus
 }

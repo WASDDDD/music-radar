@@ -39,10 +39,10 @@ public final class AudioExportStore {
         defer { try? handle.close() }
         // Keep the core package compatible with its iOS 13.0 deployment target.
         let header = handle.readData(ofLength: 12)
-        guard AudioProbe.looksLikeAudio(header) else {
+        guard RustBackend.looksLikeAudio(header: header) else {
             throw MRPlaybackError("返回内容不是可识别的音频文件", "INVALID_AUDIO")
         }
-        let ext = AudioProbe.fileExtension(for: header)
+        let ext = RustBackend.fileExtension(header: header)
         let base = Self.component(name, fallback: "未知曲目") + " - " + Self.component(artist, fallback: "未知歌手")
         var filename = base + "." + ext
         var n = 2

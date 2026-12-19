@@ -3,9 +3,6 @@ options:
   bundleIdPrefix: com.musicradar
   deploymentTarget:
     iOS: "16.2"
-packages:
-  MusicRadarCore:
-    path: ../MusicRadarCore
 targets:
   MusicRadar:
     type: application
@@ -17,7 +14,6 @@ targets:
         buildPhase: resources
       - path: Assets.xcassets
     dependencies:
-      - package: MusicRadarCore
       - target: MusicRadarWidget
     settings:
       base:
