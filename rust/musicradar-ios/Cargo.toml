@@ -12,10 +12,13 @@ crate-type = ["staticlib"]
 
 [dependencies]
 axum = "0.8"
+futures-util = "0.3"
+httpc = { package = "reqwest", version = "0.12.4", default-features = false, features = ["rustls-tls-webpki-roots", "http2", "charset", "stream"] }
 playback-rs = { path = "../playback-rs", default-features = false }
 serde_json = "1"
 server-core = { path = "../server-core" }
-tokio = { version = "1", features = ["net", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1", features = ["fs", "io-util", "net", "rt-multi-thread", "sync", "time"] }
+url = "2"
 
 [profile.release]
 lto = true

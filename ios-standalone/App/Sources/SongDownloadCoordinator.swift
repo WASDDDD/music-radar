@@ -14,7 +14,7 @@ final class SongDownloadCoordinator: NSObject, UIDocumentPickerDelegate, UIAdapt
         var exportPresented = false // main thread only
         private let lock = NSLock()
         private var stopped = false
-        private var task: URLSessionTask?
+        private var downloadHandle: Int64 = 0
 
         init(id: String, items: [[String: Any]], quality: String, store: AudioExportStore,
              event: @escaping ([String: Any]) -> Void) {
@@ -22,13 +22,14 @@ final class SongDownloadCoordinator: NSObject, UIDocumentPickerDelegate, UIAdapt
             self.store = store; self.event = event
         }
         var cancelled: Bool { lock.lock(); defer { lock.unlock() }; return stopped }
-        func attach(_ task: URLSessionTask?) {
-            lock.lock(); self.task = task; let stop = stopped; lock.unlock()
-            if stop { task?.cancel() }
+        /// The Rust download handle of the running direct-URL fetch (0 when none).
+        func attachDownload(_ handle: Int64) {
+            lock.lock(); self.downloadHandle = handle; let stop = stopped; lock.unlock()
+            if stop && handle != 0 { mradar_download_cancel(handle) }
         }
         func cancel() {
-            lock.lock(); stopped = true; let active = task; lock.unlock()
-            active?.cancel()
+            lock.lock(); stopped = true; let active = downloadHandle; lock.unlock()
+            if active != 0 { mradar_download_cancel(active) }
         }
     }
 
@@ -133,11 +134,12 @@ final class SongDownloadCoordinator: NSObject, UIDocumentPickerDelegate, UIAdapt
         }
         // Other supported direct audio URLs use a disk-backed, cancellable download,
         // not a large Blob/base64 message in the WebView.
-        guard let text = item["url"] as? String, let url = URL(string: text), RemoteAudioFetch.isRemoteURL(url) else {
+        guard let text = item["url"] as? String, RustBackend.isRemoteURL(text) else {
             throw MRPlaybackError("这首歌没有有效的音频下载地址", "EXPORT_URL")
         }
-        let fetcher = RemoteAudioFetch(destination: job.store.directory.appendingPathComponent("incoming-" + UUID().uuidString))
-        let incoming = try fetcher.fetch(url, attach: job.attach)
+        let incoming = URL(fileURLWithPath: try RustBackend.fetchAudio(url: text) { handle in
+            job.attachDownload(handle)
+        })
         defer { try? FileManager.default.removeItem(at: incoming) }
         if job.cancelled { throw URLError(.cancelled) }
         let handle = try FileHandle(forReadingFrom: incoming)
@@ -201,76 +203,5 @@ final class SongDownloadCoordinator: NSObject, UIDocumentPickerDelegate, UIAdapt
     func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
         guard presentationController.presentedViewController === picker, let job = current else { return }
         finish(job, status: "cancelled")
-    }
-}
-
-private final class RemoteAudioFetch: NSObject, URLSessionDownloadDelegate {
-    private let destination: URL
-    private let limit: Int64 = 100 * 1024 * 1024
-    private let done = DispatchSemaphore(value: 0)
-    private var result: Result<URL, Error>?
-    private var overLimit = false
-
-    init(destination: URL) { self.destination = destination }
-
-    static func isRemoteURL(_ url: URL) -> Bool {
-        guard ["https", "http"].contains(url.scheme?.lowercased() ?? ""),
-              let host = url.host?.lowercased(), !host.isEmpty, url.user == nil, url.password == nil else { return false }
-        if host == "localhost" || host.hasSuffix(".localhost") || host.hasSuffix(".local") || host == "::1" || host.contains(":") { return false }
-        let parts = host.split(separator: ".").compactMap { Int($0) }
-        if parts.count == 4 {
-            if [0, 10, 127].contains(parts[0]) || parts[0] >= 224 || (parts[0] == 169 && parts[1] == 254) ||
-                (parts[0] == 192 && parts[1] == 168) || (parts[0] == 172 && (16...31).contains(parts[1])) { return false }
-        }
-        return true
-    }
-
-    func fetch(_ url: URL, attach: (URLSessionTask?) -> Void) throws -> URL {
-        let cfg = URLSessionConfiguration.ephemeral
-        cfg.timeoutIntervalForRequest = 45
-        cfg.timeoutIntervalForResource = 90
-        cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
-        let session = URLSession(configuration: cfg, delegate: self, delegateQueue: nil)
-        defer { attach(nil); session.invalidateAndCancel() }
-        var request = URLRequest(url: url)
-        request.setValue(RustBackend.httpUA, forHTTPHeaderField: "User-Agent")
-        let task = session.downloadTask(with: request)
-        attach(task); task.resume()
-        guard done.wait(timeout: .now() + 95) == .success else {
-            task.cancel(); throw MRPlaybackError("音频下载超时，请重试", "UPSTREAM")
-        }
-        guard let result = result else { throw URLError(.unknown) }
-        return try result.get()
-    }
-
-    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-        completionHandler(request.url.map { Self.isRemoteURL($0) } == true ? request : nil)
-    }
-
-    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
-                    totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
-        if totalBytesWritten > limit || totalBytesExpectedToWrite > limit {
-            overLimit = true; downloadTask.cancel()
-        }
-    }
-
-    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        do {
-            guard let response = downloadTask.response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
-                throw MRPlaybackError("音频服务器返回错误，请尝试其他音源", "UPSTREAM")
-            }
-            let attrs = try FileManager.default.attributesOfItem(atPath: location.path)
-            let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
-            guard size > 0, size <= limit else { throw MRPlaybackError("音频为空或超过 100 MB 上限", "EXPORT_LIMIT") }
-            try FileManager.default.moveItem(at: location, to: destination)
-            result = .success(destination)
-        } catch { result = .failure(error) }
-    }
-
-    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        if overLimit { result = .failure(MRPlaybackError("音频超过 100 MB 上限", "EXPORT_LIMIT")) }
-        else if let error = error { result = .failure(error) }
-        done.signal()
     }
 }
