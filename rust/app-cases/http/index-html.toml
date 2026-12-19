@@ -1,0 +1,11 @@
+[request]
+method = "GET"
+path = "/index.html"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store"
+content-type = "text/html; charset=utf-8"

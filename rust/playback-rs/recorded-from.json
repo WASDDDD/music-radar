@@ -1,0 +1,75 @@
+{
+  "unit": "playback.mjs",
+  "files": 2,
+  "fingerprint": "6690bf7fb10a6a4a",
+  "file_sha256": {
+    "kwDES.mjs": "0c3c8b90c1129c9be2b33f908d8ffc382f814d15da1ab78b9f9eb8ccb73cb590",
+    "playback.mjs": "41c0265e1c90c6c3f8600f154f60438d94f0b39f4f27240c4a289379f72e92e1"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": "LCL-8"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "C.UTF-8"
+  },
+  "cases": 30,
+  "cases_hash": "2ae5844c8ab9cf8e",
+  "coverage": {
+    "lines": 819,
+    "reached": 565,
+    "files": [
+      {
+        "file": "kwDES.mjs",
+        "lines": 556,
+        "reached": 454,
+        "missed": "455-462, 466-472, 474-475, 477-499, 503-516, 520-526, 528-529, 531-532, 534-535, 537-543, 545-548, 550-553, 555-557, 559-563, 565-566, 568-577"
+      },
+      {
+        "file": "playback.mjs",
+        "lines": 263,
+        "reached": 111,
+        "missed": "11-12, 16-17, 27, 35, 37, 42-45, 61-66, 68-96, 107-112, 114, 123-128, 132-139, 143-146, 149-202, 207-211, 214-221, 224-232, 251-253, 255-256"
+      }
+    ]
+  },
+  "generated": 31,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "kwDES.mjs",
+    "playback.mjs"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v22.23.5",
+    "v8": "12.4.254.21-node.57",
+    "icu": "74.2",
+    "unicode": "15.1",
+    "tz": "2023c",
+    "cldr": "44.1",
+    "intl_locale": "en-US"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/playback-rs",
+      "--count",
+      "0",
+      "--inputs",
+      "rust/playback-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

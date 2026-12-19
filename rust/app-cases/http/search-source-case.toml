@@ -1,0 +1,12 @@
+[request]
+method = "GET"
+path = "/.netlify/functions/search?keyword=abc&source=KUWO"
+
+[response]
+status = 400
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store"
+content-type = "application/json; charset=utf-8"
+x-content-type-options = "nosniff"

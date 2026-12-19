@@ -1,0 +1,31 @@
+{"fn": "official", "args": ["tencent", "short"]}
+{"fn": "official", "args": ["tencent", "abcdefghijklmnopqrstu"]}
+{"fn": "official", "args": ["kugou", "xyz"]}
+{"fn": "official", "args": ["netease", "abc"]}
+{"fn": "official", "args": ["kuwo", "1234567890123456"]}
+{"fn": "official", "args": ["bogus", "1"]}
+{"fn": "official", "args": ["joox", "1"]}
+{"fn": "official", "args": [null, "1"]}
+{"fn": "official", "args": ["", "1"]}
+{"fn": "official", "args": ["tencent", 123]}
+{"fn": "official", "args": ["netease", "1234567890123456789"]}
+{"fn": "kuwoLyric", "args": ["not-an-id"]}
+{"fn": "kuwoLyric", "args": [""]}
+{"fn": "kuwoLyric", "args": [0]}
+{"fn": "kuwoSearch", "args": ["", "", null, null]}
+{"fn": "kuwoSearch", "args": ["　　", "x", 0, 0]}
+{"fn": "getMedia", "args": ["zzzz"]}
+{"fn": "getMedia", "args": [""]}
+{"fn": "getMedia", "args": ["0123456789abcdef0123456789abcdef0123"]}
+{"fn": "getMedia", "args": [123]}
+{"fn": "getMedia", "args": [null]}
+{"fn": "getMedia", "args": ["ABCDEF0123456789abcdef0123456789abcd"]}
+{"fn": "resolve", "args": [{"source": "bogus", "id": "1"}]}
+{"fn": "resolve", "args": [{"source": "tencent", "id": "short"}]}
+{"fn": "resolve", "args": [{"source": "netease", "id": "abc"}]}
+{"fn": "resolve", "args": [{"source": "kuwo", "id": "abc"}]}
+{"fn": "resolve", "args": [{"source": "kugou", "id": "xyz"}]}
+{"fn": "resolve", "args": [{}]}
+{"fn": "resolve", "args": [{"source": "bogus", "id": "1", "name": "有何不可", "artist": "许嵩"}]}
+{"fn": "resolve", "args": [null]}
+{"fn": "resolve", "args": ["x"]}

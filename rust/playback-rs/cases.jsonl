@@ -1,0 +1,30 @@
+{"fn":"official","args":["tencent","short"],"error":"无效的 QQ 歌曲标识","error_type":"PlaybackError","post":true,"from":{"source":"inputs","line":1,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"official","args":["tencent","abcdefghijklmnopqrstu"],"error":"无效的 QQ 歌曲标识","error_type":"PlaybackError","post":true,"from":{"source":"inputs","line":2,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"official","args":["kugou","xyz"],"error":"无效的酷狗歌曲标识","error_type":"PlaybackError","post":true,"from":{"source":"inputs","line":3,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"official","args":["netease","abc"],"error":"无效的网易歌曲标识","error_type":"PlaybackError","post":true,"from":{"source":"inputs","line":4,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"official","args":["kuwo","1234567890123456"],"error":"无效的酷我歌曲标识","error_type":"PlaybackError","post":true,"from":{"source":"inputs","line":5,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"official","args":["bogus","1"],"error":"不支持的音乐源","error_type":"PlaybackError","post":true,"from":{"source":"inputs","line":6,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"official","args":["joox","1"],"error":"不支持的音乐源","error_type":"PlaybackError","post":true,"from":{"source":"inputs","line":7,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"official","args":[null,"1"],"error":"不支持的音乐源","error_type":"PlaybackError","post":true,"from":{"source":"inputs","line":8,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"official","args":["","1"],"error":"不支持的音乐源","error_type":"PlaybackError","post":true,"from":{"source":"inputs","line":9,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"official","args":["tencent",123],"error":"无效的 QQ 歌曲标识","error_type":"PlaybackError","post":true,"from":{"source":"inputs","line":10,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"official","args":["netease","1234567890123456789"],"error":"无效的网易歌曲标识","error_type":"PlaybackError","post":true,"from":{"source":"inputs","line":11,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"kuwoLyric","args":["not-an-id"],"ok":"","post":true,"from":{"source":"inputs","line":12,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"kuwoLyric","args":[""],"ok":"","post":true,"from":{"source":"inputs","line":13,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"kuwoLyric","args":[0],"ok":"","post":true,"from":{"source":"inputs","line":14,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"kuwoSearch","args":["","",null,null],"ok":[],"post":true,"from":{"source":"inputs","line":15,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"kuwoSearch","args":["　　","x",0,0],"ok":[],"post":true,"from":{"source":"inputs","line":16,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"getMedia","args":["zzzz"],"ok":null,"post":true,"from":{"source":"inputs","line":17,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"getMedia","args":[""],"ok":null,"post":true,"from":{"source":"inputs","line":18,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"getMedia","args":["0123456789abcdef0123456789abcdef0123"],"ok":{"$undefined":true},"post":true,"from":{"source":"inputs","line":19,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"getMedia","args":[123],"ok":null,"post":true,"from":{"source":"inputs","line":20,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"getMedia","args":[null],"ok":null,"post":true,"from":{"source":"inputs","line":21,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"getMedia","args":["ABCDEF0123456789abcdef0123456789abcd"],"ok":null,"post":true,"from":{"source":"inputs","line":22,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"resolve","args":[{"source":"bogus","id":"1"}],"error":"不支持的音乐源","error_type":"PlaybackError","post":true,"from":{"source":"inputs","line":23,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"resolve","args":[{"source":"tencent","id":"short"}],"error":"无效的 QQ 歌曲标识","error_type":"PlaybackError","post":true,"from":{"source":"inputs","line":24,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"resolve","args":[{"source":"netease","id":"abc"}],"error":"无效的网易歌曲标识","error_type":"PlaybackError","post":true,"from":{"source":"inputs","line":25,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"resolve","args":[{"source":"kuwo","id":"abc"}],"error":"无效的酷我歌曲标识","error_type":"PlaybackError","post":true,"from":{"source":"inputs","line":26,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"resolve","args":[{"source":"kugou","id":"xyz"}],"error":"无效的酷狗歌曲标识","error_type":"PlaybackError","post":true,"from":{"source":"inputs","line":27,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"resolve","args":[{}],"error":"不支持的音乐源","error_type":"PlaybackError","post":true,"from":{"source":"inputs","line":28,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"resolve","args":[null],"error":"Cannot destructure property 'source' of 'input' as it is null.","error_type":"TypeError","post":true,"from":{"source":"inputs","line":30,"file":"rust/playback-rs/inputs.jsonl"}}
+{"fn":"resolve","args":["x"],"error":"不支持的音乐源","error_type":"PlaybackError","post":true,"from":{"source":"inputs","line":31,"file":"rust/playback-rs/inputs.jsonl"}}

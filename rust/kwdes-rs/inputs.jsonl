@@ -1,0 +1,151 @@
+{"fn": "encryptQuery", "args": ["user=0&corp=kuwo&source=kwplayer_ar_5.1.0.0_B_jiakong_vh.apk&p2p=1&type=convert_url2&sig=0&format=mp3&rid=455880"]}
+{"fn": "encryptQuery", "args": ["user=0&corp=kuwo&source=kwplayer_ar_5.1.0.0_B_jiakong_vh.apk&p2p=1&type=convert_url2&sig=0&format=mp3&rid=1"]}
+{"fn": "encryptQuery", "args": ["rid=2163210456"]}
+{"fn": "encryptQuery", "args": [""]}
+{"fn": "encryptQuery", "args": ["a"]}
+{"fn": "encryptQuery", "args": ["12345678901234567"]}
+{"fn": "encryptQuery", "args": ["name=有何不可&artist=许嵩"]}
+{"fn": "encryptQuery", "args": ["emoji=😀🎵"]}
+{"fn": "encryptQuery", "args": ["line=1\n2\t3"]}
+{"fn": "encrypt", "args": [{"$buffer": []}]}
+{"fn": "decrypt", "args": [{"$buffer": []}]}
+{"fn": "encrypt", "args": [{"$buffer": [197]}]}
+{"fn": "decrypt", "args": [{"$buffer": [7]}]}
+{"fn": "encrypt", "args": [{"$buffer": [137, 142, 17, 147, 228, 239, 77]}]}
+{"fn": "decrypt", "args": [{"$buffer": [130, 198, 248, 211, 102, 8, 65]}]}
+{"fn": "encrypt", "args": [{"$buffer": [146, 152, 89, 153, 207, 134, 237, 162]}]}
+{"fn": "decrypt", "args": [{"$buffer": [106, 71, 74, 20, 204, 207, 189, 160]}]}
+{"fn": "encrypt", "args": [{"$buffer": [102, 192, 29, 180, 71, 60, 11, 72, 227]}]}
+{"fn": "decrypt", "args": [{"$buffer": [9, 143, 53, 87, 133, 244, 37, 128, 4]}]}
+{"fn": "encrypt", "args": [{"$buffer": [70, 191, 30, 239, 169, 130, 229, 175, 126, 237, 1, 177, 225, 20, 125]}]}
+{"fn": "decrypt", "args": [{"$buffer": [57, 28, 205, 46, 36, 3, 23, 155, 52, 39, 242, 93, 210, 167, 105]}]}
+{"fn": "encrypt", "args": [{"$buffer": [176, 206, 8, 42, 106, 211, 195, 36, 29, 71, 45, 201, 169, 241, 130, 40]}]}
+{"fn": "decrypt", "args": [{"$buffer": [221, 209, 116, 155, 57, 105, 50, 62, 174, 151, 239, 236, 223, 87, 60, 157]}]}
+{"fn": "encrypt", "args": [{"$buffer": [78, 27, 8, 48, 236, 34, 232, 232, 111, 231, 145, 63, 111, 116, 225, 254, 201]}]}
+{"fn": "decrypt", "args": [{"$buffer": [208, 32, 204, 203, 69, 17, 80, 143, 181, 55, 193, 140, 20, 225, 149, 35, 207]}]}
+{"fn": "encrypt", "args": [{"$buffer": [13, 163, 246, 64, 194, 94, 226, 73, 191, 130, 138, 251, 5, 173, 240, 170, 203, 88, 101, 163, 253, 248, 14, 35, 148, 152, 204, 14, 201, 20, 74]}]}
+{"fn": "decrypt", "args": [{"$buffer": [151, 0, 39, 131, 161, 177, 185, 85, 105, 161, 192, 142, 65, 215, 249, 87, 95, 148, 45, 249, 155, 210, 73, 165, 80, 87, 134, 235, 82, 231, 134]}]}
+{"fn": "encrypt", "args": [{"$buffer": [153, 73, 97, 226, 239, 87, 186, 168, 207, 20, 209, 244, 174, 116, 237, 199, 211, 83, 221, 98, 202, 117, 3, 122, 57, 219, 68, 251, 67, 102, 143, 247]}]}
+{"fn": "decrypt", "args": [{"$buffer": [254, 218, 70, 161, 141, 17, 137, 250, 4, 23, 76, 148, 84, 240, 18, 37, 116, 209, 84, 42, 0, 1, 212, 198, 101, 95, 60, 226, 200, 141, 172, 229]}]}
+{"fn": "encrypt", "args": [{"$buffer": [252, 218, 157, 220, 99, 122, 27, 192, 34, 24, 185, 129, 223, 52, 140, 223, 184, 120, 96, 108, 251, 214, 103, 118, 136, 58, 212, 225, 255, 224, 221, 27, 11, 235, 221, 224, 95, 149, 47, 11, 103, 176, 196, 85, 38, 146, 160, 93, 62, 218, 155, 122, 215, 214, 178, 217, 53, 57, 43, 48, 12, 97, 154, 94]}]}
+{"fn": "decrypt", "args": [{"$buffer": [13, 174, 72, 64, 57, 209, 55, 235, 12, 84, 82, 127, 118, 223, 177, 124, 217, 39, 245, 83, 13, 242, 84, 34, 66, 203, 24, 150, 222, 1, 143, 102, 39, 226, 224, 35, 114, 111, 14, 249, 200, 234, 33, 31, 2, 221, 215, 82, 192, 37, 19, 1, 181, 123, 60, 44, 150, 40, 211, 142, 155, 83, 14, 146]}]}
+{"fn": "encrypt", "args": [{"$buffer": [42, 132, 218, 45, 9, 145, 208, 126, 43, 187, 186, 209, 3, 111, 61, 81, 84, 160, 240, 211, 36, 171, 80, 8, 197, 218, 135, 85, 242, 43, 158, 36, 53, 125, 235, 108, 78, 233, 33, 113, 181, 48, 243, 134, 64, 81, 100, 48, 125, 114, 183, 87, 248, 31, 176, 67, 2, 45, 184, 84, 63, 202, 36, 82, 7, 236, 177, 73, 25, 89, 244, 78, 226, 12, 42, 195, 37, 134, 222, 248, 150, 134, 248, 240, 203, 56, 119, 135, 163, 2, 153, 46, 38, 141, 172, 109, 108, 208, 102, 203]}]}
+{"fn": "decrypt", "args": [{"$buffer": [199, 253, 49, 253, 71, 165, 191, 219, 174, 169, 141, 185, 82, 244, 114, 196, 28, 140, 73, 178, 221, 165, 243, 7, 64, 190, 79, 78, 28, 8, 169, 203, 48, 244, 121, 232, 27, 154, 231, 188, 247, 209, 129, 229, 131, 78, 62, 252, 176, 82, 40, 36, 157, 1, 151, 216, 56, 150, 227, 154, 77, 117, 201, 2, 229, 36, 143, 160, 61, 10, 31, 220, 216, 72, 20, 8, 9, 59, 119, 162, 113, 204, 150, 225, 250, 175, 43, 181, 20, 111, 58, 29, 2, 69, 159, 232, 70, 254, 18, 93]}]}
+{"fn": "encrypt", "args": ["12345678"]}
+{"fn": "decrypt", "args": ["12345678"]}
+{"fn": "encrypt", "args": ["1234567"]}
+{"fn": "decrypt", "args": ["1234567"]}
+{"fn": "encrypt", "args": ["123456789"]}
+{"fn": "decrypt", "args": ["123456789"]}
+{"fn": "encrypt", "args": ["abc"]}
+{"fn": "decrypt", "args": ["abc"]}
+{"fn": "encrypt", "args": [""]}
+{"fn": "decrypt", "args": [""]}
+{"fn": "encrypt", "args": ["0x1f"]}
+{"fn": "decrypt", "args": ["0x1f"]}
+{"fn": "encrypt", "args": [" 42 "]}
+{"fn": "decrypt", "args": [" 42 "]}
+{"fn": "encrypt", "args": ["-7"]}
+{"fn": "decrypt", "args": ["-7"]}
+{"fn": "encrypt", "args": ["1e3"]}
+{"fn": "decrypt", "args": ["1e3"]}
+{"fn": "encrypt", "args": ["  "]}
+{"fn": "decrypt", "args": ["  "]}
+{"fn": "encrypt", "args": ["+5"]}
+{"fn": "decrypt", "args": ["+5"]}
+{"fn": "encrypt", "args": [null]}
+{"fn": "decrypt", "args": [null]}
+{"fn": "encryptQuery", "args": [null]}
+{"fn": "encrypt", "args": [true]}
+{"fn": "decrypt", "args": [true]}
+{"fn": "encryptQuery", "args": [true]}
+{"fn": "encrypt", "args": [false]}
+{"fn": "decrypt", "args": [false]}
+{"fn": "encryptQuery", "args": [false]}
+{"fn": "encrypt", "args": [0]}
+{"fn": "decrypt", "args": [0]}
+{"fn": "encryptQuery", "args": [0]}
+{"fn": "encrypt", "args": [-1]}
+{"fn": "decrypt", "args": [-1]}
+{"fn": "encryptQuery", "args": [-1]}
+{"fn": "encrypt", "args": [3.5]}
+{"fn": "decrypt", "args": [3.5]}
+{"fn": "encryptQuery", "args": [3.5]}
+{"fn": "encrypt", "args": [1e+21]}
+{"fn": "decrypt", "args": [1e+21]}
+{"fn": "encryptQuery", "args": [1e+21]}
+{"fn": "encrypt", "args": ["x"]}
+{"fn": "decrypt", "args": ["x"]}
+{"fn": "encryptQuery", "args": ["x"]}
+{"fn": "encrypt", "args": [[]]}
+{"fn": "decrypt", "args": [[]]}
+{"fn": "encryptQuery", "args": [[]]}
+{"fn": "encrypt", "args": [[1]]}
+{"fn": "decrypt", "args": [[1]]}
+{"fn": "encryptQuery", "args": [[1]]}
+{"fn": "encrypt", "args": [[1, 2, 3, 4, 5, 6, 7, 8]]}
+{"fn": "decrypt", "args": [[1, 2, 3, 4, 5, 6, 7, 8]]}
+{"fn": "encryptQuery", "args": [[1, 2, 3, 4, 5, 6, 7, 8]]}
+{"fn": "encrypt", "args": [["5"]]}
+{"fn": "decrypt", "args": [["5"]]}
+{"fn": "encryptQuery", "args": [["5"]]}
+{"fn": "encrypt", "args": [[true, null]]}
+{"fn": "decrypt", "args": [[true, null]]}
+{"fn": "encryptQuery", "args": [[true, null]]}
+{"fn": "encrypt", "args": [{}]}
+{"fn": "decrypt", "args": [{}]}
+{"fn": "encryptQuery", "args": [{}]}
+{"fn": "encrypt", "args": [{"length": 3}]}
+{"fn": "decrypt", "args": [{"length": 3}]}
+{"fn": "encryptQuery", "args": [{"length": 3}]}
+{"fn": "encrypt", "args": [{"length": "3"}]}
+{"fn": "decrypt", "args": [{"length": "3"}]}
+{"fn": "encryptQuery", "args": [{"length": "3"}]}
+{"fn": "encrypt", "args": [{"length": 8}]}
+{"fn": "decrypt", "args": [{"length": 8}]}
+{"fn": "encryptQuery", "args": [{"length": 8}]}
+{"fn": "encrypt", "args": [{"0": 1, "1": 2, "length": 2}]}
+{"fn": "decrypt", "args": [{"0": 1, "1": 2, "length": 2}]}
+{"fn": "encryptQuery", "args": [{"0": 1, "1": 2, "length": 2}]}
+{"fn": "encrypt", "args": [{"a": {"b": "c"}}]}
+{"fn": "decrypt", "args": [{"a": {"b": "c"}}]}
+{"fn": "encryptQuery", "args": [{"a": {"b": "c"}}]}
+{"fn": "encrypt", "args": [{"a": [1, 2, 3, 4, 5, 6, 7, 8, 9]}]}
+{"fn": "decrypt", "args": [{"a": [1, 2, 3, 4, 5, 6, 7, 8, 9]}]}
+{"fn": "encryptQuery", "args": [{"a": [1, 2, 3, 4, 5, 6, 7, 8, 9]}]}
+{"fn": "encrypt", "args": [{"$num": "NaN"}]}
+{"fn": "decrypt", "args": [{"$num": "NaN"}]}
+{"fn": "encryptQuery", "args": [{"$num": "NaN"}]}
+{"fn": "encrypt", "args": [{"$num": "Infinity"}]}
+{"fn": "decrypt", "args": [{"$num": "Infinity"}]}
+{"fn": "encryptQuery", "args": [{"$num": "Infinity"}]}
+{"fn": "encrypt", "args": [{"$num": "-0"}]}
+{"fn": "decrypt", "args": [{"$num": "-0"}]}
+{"fn": "encryptQuery", "args": [{"$num": "-0"}]}
+{"fn": "encrypt", "args": [{"$undefined": true}]}
+{"fn": "decrypt", "args": [{"$undefined": true}]}
+{"fn": "encryptQuery", "args": [{"$undefined": true}]}
+{"fn": "encrypt", "args": [{"$bigint": "5"}]}
+{"fn": "decrypt", "args": [{"$bigint": "5"}]}
+{"fn": "encryptQuery", "args": [{"$bigint": "5"}]}
+{"fn": "encrypt", "args": [{"$bigint": "-1"}]}
+{"fn": "decrypt", "args": [{"$bigint": "-1"}]}
+{"fn": "encryptQuery", "args": [{"$bigint": "-1"}]}
+{"fn": "encrypt", "args": [{"$buffer": [1, 2, 3]}]}
+{"fn": "decrypt", "args": [{"$buffer": [1, 2, 3]}]}
+{"fn": "encryptQuery", "args": [{"$buffer": [1, 2, 3]}]}
+{"fn": "encrypt", "args": [{"$bytes": [9, 8, 7]}]}
+{"fn": "decrypt", "args": [{"$bytes": [9, 8, 7]}]}
+{"fn": "encryptQuery", "args": [{"$bytes": [9, 8, 7]}]}
+{"fn": "encrypt", "args": [{"$utf16": [233, 128, 512]}]}
+{"fn": "decrypt", "args": [{"$utf16": [233, 128, 512]}]}
+{"fn": "encryptQuery", "args": [{"$utf16": [233, 128, 512]}]}
+{"fn": "encrypt", "args": [{"slice": 1}]}
+{"fn": "decrypt", "args": [{"slice": 1}]}
+{"fn": "encryptQuery", "args": [{"slice": 1}]}
+{"fn": "encryptQuery", "args": [[]]}
+{"fn": "encryptQuery", "args": [[1, 2]]}
+{"fn": "encryptQuery", "args": [[255, 256, -1, 1.9, "7", "x", true, null]]}
+{"fn": "encryptQuery", "args": [["ab"]]}
+{"fn": "encryptQuery", "args": [[{"a": 1}]]}
+{"fn": "encryptQuery", "args": [[1e+21]]}
