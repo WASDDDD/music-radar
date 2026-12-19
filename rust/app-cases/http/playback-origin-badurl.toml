@@ -1,0 +1,15 @@
+[request]
+method = "GET"
+path = "/.netlify/functions/playback?source=bogus&id=1"
+
+[request.headers]
+Origin = "::"
+
+[response]
+status = 400
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store"
+content-type = "application/json; charset=utf-8"
+x-content-type-options = "nosniff"

@@ -6,9 +6,11 @@ REPO="${1:?用法: bash deploy-github.sh <仓库地址> 例如 https://github.co
 SRC="$(cd "$(dirname "$0")" && pwd)"
 RUN="/root/workspace/run/musicradar-repo"
 rm -rf "$RUN"; mkdir -p "$RUN"
-cp -f "$SRC"/server.py "$SRC"/index.html "$SRC"/commons_provider.py "$SRC"/manifest.webmanifest \
-      "$SRC"/icon.svg "$SRC"/requirements.txt "$SRC"/Procfile "$SRC"/Dockerfile \
-      "$SRC"/render.yaml "$SRC"/README-部署.md "$SRC"/test_music.py "$SRC"/start.sh "$SRC"/watch.sh "$RUN"/
+cp -f "$SRC"/index.html "$SRC"/manifest.webmanifest "$SRC"/icon.svg "$SRC"/Procfile \
+      "$SRC"/Dockerfile "$SRC"/render.yaml "$SRC"/README-部署.md "$SRC"/start.sh "$SRC"/watch.sh "$RUN"/
+mkdir -p "$RUN"/rust
+cp -r "$SRC"/rust/api-server "$RUN"/rust/
+rm -rf "$RUN"/rust/api-server/target
 cd "$RUN"
 git init -b main >/dev/null 2>&1 || true
 git add -A

@@ -3,9 +3,6 @@ options:
   bundleIdPrefix: com.musicradar
   deploymentTarget:
     iOS: "16.2"
-packages:
-  MusicRadarCore:
-    path: ../MusicRadarCore
 targets:
   MusicRadar:
     type: application
@@ -17,7 +14,6 @@ targets:
         buildPhase: resources
       - path: Assets.xcassets
     dependencies:
-      - package: MusicRadarCore
       - target: MusicRadarWidget
     settings:
       base:
@@ -32,6 +28,21 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "5.0"
+        # Rust backend (rust/musicradar-ios): C header of the FFI and the static library built
+        # by .github/workflows/ios-standalone.yml into RustLib/libmusicradar_ios.a.
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/MusicRadarRust.h
+        LIBRARY_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(SRCROOT)/RustLib"
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          - "-lmusicradar_ios"
+          - "-framework"
+          - "Security"
+          - "-framework"
+          - "CoreFoundation"
+          - "-framework"
+          - "SystemConfiguration"
   MusicRadarWidget:
     type: app-extension
     platform: iOS

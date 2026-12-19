@@ -1,0 +1,206 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "playback.mjs",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "playback-rs",
+  "exports": [
+    {
+      "name": "official",
+      "file": "playback.mjs",
+      "line": 13,
+      "params": [
+        {
+          "name": "source",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "id",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": true,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "kuwoLyric",
+      "file": "playback.mjs",
+      "line": 55,
+      "params": [
+        {
+          "name": "id",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": true,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "kuwoSearch",
+      "file": "playback.mjs",
+      "line": 117,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "artist",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "pagesize",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false
+        },
+        {
+          "name": "pn",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": true,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "resolve",
+      "file": "playback.mjs",
+      "line": 233,
+      "params": [
+        {
+          "name": "input",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": true,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "getMedia",
+      "file": "playback.mjs",
+      "line": 263,
+      "params": [
+        {
+          "name": "token",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "PlaybackError",
+      "file": "playback.mjs",
+      "line": 10,
+      "reason": "class: extends another class, public field `code`"
+    }
+  ],
+  "end_state": "scaffold",
+  "domain": {
+    "params": {
+      "official": {
+        "source": [
+          "bogus",
+          "tencent",
+          "kugou",
+          "netease",
+          "kuwo",
+          "joox",
+          ""
+        ],
+        "id": [
+          "short",
+          "abc",
+          "xyz",
+          "id-1",
+          ""
+        ]
+      },
+      "kuwoLyric": {
+        "id": [
+          "not-an-id",
+          "",
+          0
+        ]
+      },
+      "kuwoSearch": {
+        "name": [
+          ""
+        ],
+        "artist": [
+          "",
+          "x"
+        ],
+        "pagesize": [
+          0
+        ],
+        "pn": [
+          null,
+          0
+        ]
+      },
+      "resolve": {
+        "input": [
+          {
+            "source": "bogus",
+            "id": "1"
+          },
+          {
+            "source": "tencent",
+            "id": "short"
+          },
+          {
+            "source": "netease",
+            "id": "abc"
+          },
+          {
+            "source": "kugou",
+            "id": "xyz"
+          },
+          {
+            "source": "bogus",
+            "id": "1",
+            "name": "",
+            "artist": ""
+          },
+          {}
+        ]
+      }
+    }
+  }
+}

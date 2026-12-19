@@ -2,7 +2,6 @@ import UIKit
 import WebKit
 import AVFoundation
 import MediaPlayer
-import MusicRadarCore
 
 /// 弱引用转发，避免 WKUserContentController 强持有 ViewController 形成环。
 private final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
@@ -182,10 +181,10 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
         if op == "updateFull" {
             let mediaPath = body["media"] as? String ?? ""
             let token = mediaPath.range(of: "^/media/[a-f0-9]{36}$", options: .regularExpression) == nil ? nil : String(mediaPath.dropFirst(7))
-            Playback.shared.pinMedia(token)
+            RustBackend.pinMedia(token)
         }
         if op == "idle" {
-            Playback.shared.pinMedia(nil)
+            RustBackend.pinMedia(nil)
             updateNowPlaying(title: "", artist: "", playing: false, cover: "",
                              duration: 0, position: 0, clear: true)
             return

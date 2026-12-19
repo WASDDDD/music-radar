@@ -1,0 +1,4 @@
+# The original app is the Node playback server (ADR-002); this repository also carries the
+# legacy Python server and the Swift iOS apps, so the language is forced here for `obligations`,
+# `obligations --check` and `app lift`.
+lang = "ts"

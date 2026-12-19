@@ -3,14 +3,28 @@ on: workflow_dispatch
 jobs:
   build:
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target-rust-ios
     steps:
       - uses: actions/checkout@v4
-      - name: Swift package tests
+      - name: Rust toolchain (aarch64-apple-ios)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - name: Rust probe tests (macOS host, objc2 AVFoundation)
         run: |
           set -o pipefail
-          cd ios-standalone/MusicRadarCore
-          swift test 2>&1 | tee /tmp/swift-test.log
+          cargo test --manifest-path rust/musicradar-ios/Cargo.toml --lib 2>&1 | tee /tmp/probe-test.log
+      - name: Build the Rust backend (static library)
+        run: |
+          set -o pipefail
+          cargo build --release --manifest-path rust/musicradar-ios/Cargo.toml --target aarch64-apple-ios 2>&1 | tee /tmp/rust-ios.log
+      - name: Stage the static library
+        run: |
+          mkdir -p ios-standalone/App/RustLib
+          cp "$CARGO_TARGET_DIR/aarch64-apple-ios/release/libmusicradar_ios.a" ios-standalone/App/RustLib/
+          ls -la ios-standalone/App/RustLib/
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Build app
@@ -28,3 +42,10 @@ jobs:
         with:
           name: MusicRadar-standalone-ipa
           path: ios-standalone/App/out/MusicRadar-standalone-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rust-ios-log
+          path: |
+            /tmp/rust-ios.log
+            /tmp/probe-test.log
