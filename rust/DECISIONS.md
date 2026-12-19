@@ -442,3 +442,10 @@ ripple rings on play/download. CSP meta hash replaced accordingly; app-cases re-
 47/47. Verified in browser: pages show the original skins again (rowBg rgba(255,255,255,.42)
 desktop light frosted; iOS preview light rgb(255,255,255), go #3478f6), `anime.version 5.1.0`,
 `__mrMotion.version lite-1`, errors [].
+
+## ADR-034 addendum (16:35): now-page entrance fires once per open
+On the device the bottom controls replayed their entrance animation on every cover/lyrics tab
+switch (`.lyrics-mode`) and on pause/play/prev/next (`.playing`), because the class observer
+treated any `#nowPage` class change as an entrance. It now tracks the previous `.on` state and
+runs `nowEnter` only on an off→on transition (verified: `__mrMotion.enters` 0 → 1 on open, stays 1
+through lyrics-mode/playing toggles, 2 after close+reopen).
