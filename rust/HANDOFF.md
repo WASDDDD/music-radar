@@ -86,3 +86,11 @@ live in `rust/musicradar-ios/src/lib.rs`; `RustBridge.swift` has `RustExportStor
 `AudioExportStore`) and `RustBackend.fetchAudio`; `AudioExportStore.swift` and `RemoteAudioFetch`
 are gone from the app. iOS CI build + IPA: see the run of commit "ios: export staging store and
 direct-URL download moved into musicradar-ios FFI".
+
+## Last on 2026-12-19: AVFoundation probe in Rust (ADR-032)
+
+`rust/musicradar-ios/src/avprobe.rs` is the objc2 port of `AudioProbe.swift` (deleted);
+CI run 50458977612: macOS host test `avprobe::tests::probes_a_wav_file` passed, then iOS static
+library + IPA. IPA v5: `/var/minis/workspace/music-radar-ipa/MusicRadar-standalone-allrust-v5-unsigned.ipa`
+(2,919,896 B, sha256 b3df476e…7497). Remaining Swift is UI/platform only (WidgetKit/SwiftUI/
+ActivityKit cannot be called from Rust; UIKit/WebKit host kept as Swift glue, not rewritten).
