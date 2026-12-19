@@ -4,6 +4,7 @@
 
 use std::path::Path;
 
+use objc2::AnyThread;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2_av_foundation::{
@@ -14,7 +15,7 @@ use objc2_avf_audio::{
     AVAudioFile, AVAudioPCMBuffer, AVFormatIDKey, AVLinearPCMBitDepthKey, AVLinearPCMIsFloatKey,
     AVLinearPCMIsNonInterleaved,
 };
-use objc2_core_media::{CMTime, CMTimeGetSeconds, CMTimeRange};
+use objc2_core_media::{CMTime, CMTimeRange};
 use objc2_foundation::{NSDictionary, NSNumber, NSString, NSURL};
 
 use super::ProbeOutcome;
@@ -88,7 +89,7 @@ pub fn probe(path: &str) -> Option<ProbeOutcome> {
     {
         let asset = unsafe { AVURLAsset::URLAssetWithURL_options(&url, None) };
         let av_asset: &AVAsset = &asset;
-        let seconds = unsafe { CMTimeGetSeconds(av_asset.duration()) };
+        let seconds = unsafe { av_asset.duration() }.seconds();
         r.duration = if seconds.is_finite() && seconds > 0.0 {
             seconds
         } else {
@@ -105,7 +106,7 @@ pub fn probe(path: &str) -> Option<ProbeOutcome> {
             let range = unsafe {
                 CMTimeRange {
                     start: CMTime::new((start * 600.0).round() as i64, 600),
-                    duration: CMTime::new((5.0 * 600.0).round() as i64, 600),
+                    duration: CMTime::new((5.0f64 * 600.0).round() as i64, 600),
                 }
             };
             r.tail_decoded = decode(av_asset, track, Some(range));
@@ -176,10 +177,10 @@ fn decode(asset: &AVAsset, track: &AVAssetTrack, range: Option<CMTimeRange>) -> 
     };
     let objects: [Retained<AnyObject>; 4] = unsafe {
         [
-            Retained::<AnyObject>::cast(format_id),
-            Retained::<AnyObject>::cast(depth),
-            Retained::<AnyObject>::cast(is_float),
-            Retained::<AnyObject>::cast(non_interleaved),
+            format_id.into(),
+            depth.into(),
+            is_float.into(),
+            non_interleaved.into(),
         ]
     };
     let settings = NSDictionary::from_retained_objects(&keys, &objects);
