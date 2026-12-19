@@ -1,3 +1,7 @@
+> 2026-12-19: 后端全部改为 Rust（`rust/musicradar-ios` 静态库 + `rust/server-core` 路由；
+> 原 Swift `MusicRadarCore` 包已删除，AVFoundation 仅作为音频解码探针由 Swift 回调提供）。
+> 见 `rust/DECISIONS.md` ADR-027、ADR-028。
+
 # 音乐雷达 iOS 完全独立版
 
 不依赖 Android 手机、电脑或外部后端：App 内置 Swift 本地 HTTP 服务（`127.0.0.1:18772`）与完整前端页面。

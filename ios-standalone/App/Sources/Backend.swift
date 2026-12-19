@@ -1,5 +1,4 @@
 import Foundation
-import MusicRadarCore
 
 /// Local HTTP backend of the app. The routes (`/`, `/.netlify/functions/{playback,search,lyric,playlist}`,
 /// `/media/{token}`, `/img`) are served by the Rust static library `libmusicradar_ios.a`
@@ -48,10 +47,20 @@ final class Backend {
         }
     }
 
+    /// The Rust backend's cache directory (the app's Caches/MusicRadarRust).
+    private static var cacheDir: URL {
+        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        let dir = base.appendingPathComponent("MusicRadarRust", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
     func start() throws -> UInt16 {
         if started { return port }
         installProbe()
-        let cache = Playback.shared.cacheDir.appendingPathComponent("rust", isDirectory: true).path
+        let cache = Backend.cacheDir.path
+        _ = cache.withCString { mradar_init($0) }
         let rc = cache.withCString { mradar_start(18772, $0) }
         guard rc == 0 else {
             throw NSError(domain: "MusicRadarRust", code: Int(rc),

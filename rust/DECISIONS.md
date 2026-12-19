@@ -289,3 +289,29 @@ Consequences: the WebView backend of the iOS app is Rust; the native download fl
 (`SongDownloadCoordinator`) still uses the Swift `Playback` (its own cache and AVFoundation
 verification) and was not rerouted. The iOS app's cache and the desktop default cache are
 separate. Everything was verified by the macOS CI build (compile + link + IPA); no device run.
+
+## ADR-028: the iOS app's own backend code is Rust too; the Swift core package is removed
+Status: accepted (2026-12-19)
+Context: after ADR-027 the WebView backend was Rust but the native export flow
+(`SongDownloadCoordinator`) and the page bridge's `pinMedia` still used the Swift `MusicRadarCore`
+(`Playback.shared.resolve/getMedia`, `AudioProbe`, `AudioExportStore`, `MRPlaybackError`).
+The operator asked for "全部都用 rust".
+Decision: `rust/musicradar-ios` exports the rest of the backend as JSON-in/JSON-out C functions:
+`mradar_init`, `mradar_resolve_json` (the `/playback` engine), `mradar_get_media_json`,
+`mradar_probe_json` (through the installed AVFoundation probe hook), `mradar_free_string`,
+`mradar_pin_media` (no-op: the Rust cache evicts nothing), `mradar_file_extension` and
+`mradar_looks_like_audio` (header sniffing moved from Swift to Rust). `App/Sources/RustBridge.swift`
+wraps them for Swift; `SongDownloadCoordinator` and `ViewController` call it; the app computes its
+cache directory (Caches/MusicRadarRust) and calls `mradar_init` before `mradar_start`. The Swift
+`MusicRadarCore` package (Playback, Playlist, Kuwo, Http, TextUtil, Models, HTTPServer, JSON
+tests) is deleted from `ios-standalone/`; `AudioProbe.swift` (AVFoundation) and
+`AudioExportStore.swift` (document-picker staging) moved into `App/Sources`, and the two probe
+uses inside `AudioExportStore` now call `RustBackend`. `project.yml` no longer depends on the
+package; the workflow's `swift test` step is gone.
+What stays Swift (platform UI/OS APIs only): WKWebView, the AVFoundation probe implementation
+(`AudioProbe`), the URLSession download + document picker staging (`SongDownloadCoordinator`,
+`RemoteAudioFetch`, `AudioExportStore`), Live Activity / MediaPlayer / Widget.
+Consequences: the app target has no Swift backend code left; the Rust static library is the only
+backend. Verified by the macOS CI build (compile + link + IPA); no device run. The legacy
+`ios/` wrapper project and the IDE-signed `ios-standalone/App/Resources/index.html` page are
+unchanged.
