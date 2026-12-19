@@ -63,3 +63,18 @@ c5d82f1) with: `unit_id` no longer panicking on files outside a package folder;
 `runtime_findings` excusing `// SPAWNS:` marked lines (with unit test); socket timeout
 setsockopt best-effort in the HTTP client code (iSH returns ENOPROTOOPT). The previous glibc-shim
 wrapper is kept at `/usr/local/bin/rust-anything-glibc.bak`.
+
+## 2026-12-19 afternoon: the rest of the backend (ADR-030)
+
+- `rust/server-core/src/playlist.rs`: local port of the Netlify playlist function (route no
+  longer proxies to netlify.app); `netlify/` removed.
+- `rust/api-server` (binary `musicradar-api`): Rust port of the legacy Python API
+  (`server.py` + `commons_provider.py`), 11 tests (`src/tests.rs`, from `test_music.py`), live
+  smoke on 18876: session/status/charts(daily+weekly)/search(netease FLAC + default mix)/
+  download(200 with token, 403 without)/stream Range 206 (fLaC) all answered.
+- Scripts/configs on Rust: `启动.sh` → `rust/app`; `watch.sh` → `musicradar-api`; `Dockerfile`
+  multi-stage Rust; `Procfile`, `render.yaml`, `deploy-github.sh`, READMEs; `requirements.txt` gone.
+- Still Swift (OS APIs only): WKWebView/AppDelegate/LiveActivity/Widget, `AudioProbe`
+  (AVFoundation, called by Rust), `SongDownloadCoordinator`/`RemoteAudioFetch` (URLSession +
+  picker), `AudioExportStore`, FFI wrappers `Backend.swift`/`RustBridge.swift`; legacy `ios/`
+  wrapper untouched.

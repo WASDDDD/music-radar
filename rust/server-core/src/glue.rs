@@ -12,8 +12,6 @@ use axum::response::Response;
 use serde_json::{Value, json};
 use url::Url;
 
-const PLAYLIST_UPSTREAM: &str =
-    "https://peaceful-horse-1c53e3.netlify.app/.netlify/functions/playlist";
 /// The user agent of the iOS server (`Http.UA` in the Swift core) for the `/img` proxy.
 const IMG_UA: &str = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36";
 
@@ -390,22 +388,11 @@ pub async fn handle(assets: crate::Assets, req: Request) -> Response {
                 head,
             );
         }
-        let upstream = format!("{PLAYLIST_UPSTREAM}?{}", url.query().unwrap_or(""));
-        return match playlist_fetch(&upstream).await {
-            Ok((status, text)) => {
-                let extra = [("Cache-Control", "no-store".to_string())];
-                respond(
-                    StatusCode::from_u16(status).unwrap_or(StatusCode::BAD_GATEWAY),
-                    "application/json",
-                    &extra,
-                    if head { Vec::new() } else { text.into_bytes() },
-                )
-            }
-            Err(err) => send_json(
-                StatusCode::BAD_GATEWAY,
-                &json!({"error": err, "code": "UPSTREAM"}),
-                head,
-            ),
+        let offset_num: usize = offset.parse().unwrap_or(0);
+        // readPage(server, id, offset) of the Netlify function, ported (crate::playlist).
+        return match crate::playlist::read_page(&server, &id, offset_num).await {
+            Ok(page) => send_json(StatusCode::OK, &page, head),
+            Err(err) => send_json(StatusCode::BAD_GATEWAY, &json!({"error": err}), head),
         };
     }
 
@@ -508,29 +495,6 @@ fn encode_uri_component(s: &str) -> String {
         }
     }
     out
-}
-
-/// The playlist proxy: `fetch(url, {signal: AbortSignal.timeout(25000)})` then status + text.
-async fn playlist_fetch(url: &str) -> Result<(u16, String), String> {
-    static CLIENT: OnceLock<Result<httpc::Client, String>> = OnceLock::new();
-    let client = CLIENT
-        .get_or_init(|| httpc::Client::builder().build().map_err(|e| e.to_string()))
-        .as_ref()
-        .map_err(|_| "fetch failed".to_string())?;
-    let fut = async {
-        let resp = client
-            .get(url)
-            .send()
-            .await
-            .map_err(|_| "fetch failed".to_string())?;
-        let status = resp.status().as_u16();
-        let text = resp.text().await.map_err(|_| "fetch failed".to_string())?;
-        Ok::<(u16, String), String>((status, text))
-    };
-    match tokio::time::timeout(std::time::Duration::from_millis(25000), fut).await {
-        Ok(r) => r,
-        Err(_) => Err("The operation was aborted due to timeout".to_string()),
-    }
 }
 
 fn parse_range(value: &str) -> Option<(String, String)> {

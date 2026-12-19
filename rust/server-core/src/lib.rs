@@ -9,6 +9,7 @@
 //!   `index.html` (with the native bridge) and the `/img` proxy it uses for cover colours.
 
 mod glue;
+pub mod playlist;
 
 use axum::Router;
 

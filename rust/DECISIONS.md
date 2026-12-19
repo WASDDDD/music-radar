@@ -329,3 +329,33 @@ Consequences: TLS roots are the same on every platform and do not depend on syst
 `SSL_CERT_FILE` environment; a corporate MITM proxy's own CA would no longer be trusted. Verified
 on the host: HTTPS routes (netease playlist proxy, 200) work after the switch; iOS verified by
 the CI build (run below).
+
+## ADR-030: the remaining backends join the Rust rewrite (playlist, legacy API, scripts)
+Status: accepted (2026-12-19)
+Context: after ADR-028 the operator asked for everything to be Rust while keeping behaviour
+("全部重构，在保证功能正常情况下").
+Decision and state:
+- `netlify/functions/playlist.mjs` (and `netlify.toml`) are gone: `rust/server-core/src/playlist.rs`
+  ports `readPage`/`getJSON`/`track` (NetEase v6 playlist + v3 song detail, QQ `uniform_get_Dissinfo`,
+  the same error texts and page shape) and `glue.rs` answers `/.netlify/functions/playlist` itself.
+  Green tests against a local mock (netease paging/missing songs/bad status, QQ songlist/total);
+  live check: netease 3778678 page equals the former Netlify answer (same items, title, totals).
+- `rust/api-server` (binary `musicradar-api`, default `HOST` 127.0.0.1 `PORT` 8765, flags `--host
+  --port`, `MUSICRADAR_DB` SQLite, bundled rusqlite) ports `server.py` + `commons_provider.py`
+  route by route: `/api/session`, `/api/search` (netease, commons, ccmixter, archive, 1music,
+  itunes, audius, musicbrainz with the 6.5 s deadline and status list), `/api/stream` (netease /
+  1music / ccmixter relays with Range), `/api/charts` (daily/weekly/monthly SQLite snapshots),
+  `/api/status`, `/api/refresh`, `/api/download` (authorisation + audit table), manifest / icon /
+  page assets with the same headers and CSP, and the 2 h scheduler. `test_music.py` is ported as
+  `src/tests.rs` (11 tests, all passing) plus route tests. Difference: JSON bodies are compact
+  (Python's json.dumps put spaces after `,` / `:`); fields, order, status codes and error texts
+  match.
+- `启动.sh` runs the Rust `rust/app` binary (builds it if needed); `watch.sh` supervises
+  `musicradar-api`; `Dockerfile` is a multi-stage Rust build; `Procfile`, `render.yaml`,
+  `deploy-github.sh`, `README.md`, `README-部署.md` updated; `requirements.txt` deleted.
+- The original `.mjs`/`.py` files stay in the tree as the reference of the port (ADR-001) — they
+  are no longer executed. `ios/` (legacy iOS 13 wrapper) and `ios-unsigned.yml` stay as they are.
+- Still Swift by necessity (OS APIs only): WKWebView UI, AppDelegate, Live Activity, WidgetKit,
+  `AudioProbe` (AVFoundation decode loop — called by Rust), `SongDownloadCoordinator` /
+  `RemoteAudioFetch` (URLSession download + UIDocumentPicker), `AudioExportStore` (export
+  staging), and the thin FFI wrappers `Backend.swift` / `RustBridge.swift`.
