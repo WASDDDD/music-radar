@@ -359,3 +359,25 @@ Decision and state:
   `AudioProbe` (AVFoundation decode loop — called by Rust), `SongDownloadCoordinator` /
   `RemoteAudioFetch` (URLSession download + UIDocumentPicker), `AudioExportStore` (export
   staging), and the thin FFI wrappers `Backend.swift` / `RustBridge.swift`.
+
+## ADR-031: the native export flow's logic joins the Rust library as well
+Status: accepted (2026-12-19)
+Context: after ADR-030 the last non-UI logic in Swift was the export staging store
+(`AudioExportStore.swift`) and the direct-URL downloader (`RemoteAudioFetch` inside
+`SongDownloadCoordinator.swift`). The operator asked for these to move to Rust too ("可以").
+Decision: `rust/musicradar-ios` exports the staging store (`mradar_export_new`,
+`mradar_export_stage`, `mradar_export_cleanup`: temp directory, sanitised 80-byte names,
+case-insensitive dedupe, header check via the Rust sniffer, 100 MB / 1 GB limits, same error
+messages and codes) and the downloader (`mradar_is_remote_url`, `mradar_download_start` /
+`_poll` / `_cancel` / `_free`: reqwest streaming on the shared runtime, Swift's private-host
+filter and redirect rule, 45 s request / 95 s overall timeout, 100 MB cap, temp `.part` file).
+`RustBridge.swift` gets `RustExportStore` (aliased as `AudioExportStore`) and
+`RustBackend.fetchAudio`; `SongDownloadCoordinator` keeps only the UIDocumentPicker, the
+FileHandle header read and the AVFoundation probe call; `AudioExportStore.swift` and the
+`RemoteAudioFetch` class are deleted. `musicradar-ios` gains reqwest (stream) + futures-util +
+url dependencies.
+Consequences: the app's Swift is now 6 files of platform glue (UIKit/WebKit/AVFoundation/
+URLSession-free): AppDelegate, ViewController, LiveActivityManager, AudioProbe (AVFoundation
+decode callback), Backend/RustBridge (FFI wrappers), SongDownloadCoordinator (document picker
+and flow orchestration) and the Widget. Verified by the macOS CI build (compile + link + IPA);
+no device run of the new export path.

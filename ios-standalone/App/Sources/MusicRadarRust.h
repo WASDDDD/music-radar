@@ -65,6 +65,32 @@ const char *mradar_file_extension(const uint8_t *header, int32_t len);
 /// 1 when the header bytes look like an audio container, else 0.
 int32_t mradar_looks_like_audio(const uint8_t *header, int32_t len);
 
+/// Creates an export staging store (a fresh temp directory). Returns `{"handle", "dir"}` JSON.
+char *mradar_export_new(void);
+
+/// Stages one audio file into the store under a sanitised, deduplicated name. Returns
+/// `{"url", "size", "format"}` or `{"error", "code"}` JSON.
+char *mradar_export_stage(int64_t handle, const char *source, const char *name, const char *artist);
+
+/// Removes the store's directory and forgets it.
+void mradar_export_cleanup(int64_t handle);
+
+/// 1 when the URL is an http(s) public-host URL the downloader accepts (RemoteAudioFetch rules).
+int32_t mradar_is_remote_url(const char *url);
+
+/// Starts a cancellable download of a direct audio URL. Returns `{"handle": n}` JSON.
+char *mradar_download_start(const char *url);
+
+/// Progress of a download: `{"status":"running"}` / `{"status":"done","file","size"}` /
+/// `{"status":"error","error","code"}`.
+char *mradar_download_poll(int64_t handle);
+
+/// Asks a running download to stop.
+void mradar_download_cancel(int64_t handle);
+
+/// Forgets a finished download (the caller removes the file).
+void mradar_download_free(int64_t handle);
+
 #ifdef __cplusplus
 }
 #endif

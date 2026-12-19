@@ -78,3 +78,11 @@ wrapper is kept at `/usr/local/bin/rust-anything-glibc.bak`.
   (AVFoundation, called by Rust), `SongDownloadCoordinator`/`RemoteAudioFetch` (URLSession +
   picker), `AudioExportStore`, FFI wrappers `Backend.swift`/`RustBridge.swift`; legacy `ios/`
   wrapper untouched.
+
+## Later on 2026-12-19: export store + direct download in Rust (ADR-031)
+
+`mradar_export_new/stage/cleanup`, `mradar_is_remote_url`, `mradar_download_start/poll/cancel/free`
+live in `rust/musicradar-ios/src/lib.rs`; `RustBridge.swift` has `RustExportStore` (aliased
+`AudioExportStore`) and `RustBackend.fetchAudio`; `AudioExportStore.swift` and `RemoteAudioFetch`
+are gone from the app. iOS CI build + IPA: see the run of commit "ios: export staging store and
+direct-URL download moved into musicradar-ios FFI".
