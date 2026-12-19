@@ -1,5 +1,3 @@
-mod units;
-
 use axum::serve::ListenerExt;
 
 #[tokio::main]
@@ -15,7 +13,11 @@ async fn main() {
     let listener = listener.tap_io(|tcp| {
         let _ = tcp.set_nodelay(true);
     });
-    axum::serve(listener, units::router())
+    let assets = server_core::Assets {
+        index_html: include_str!("../../../index.html"),
+        image_proxy: false,
+    };
+    axum::serve(listener, server_core::router(assets))
         .with_graceful_shutdown(shutdown_signal())
         .await
         .expect("serving");

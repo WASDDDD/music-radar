@@ -1,0 +1,21 @@
+[package]
+name = "musicradar-ios"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "iOS static library: the music-radar HTTP backend (server-core) with the app's AVFoundation audio probe hooked in (no ffprobe/ffmpeg on iOS)"
+
+[lib]
+name = "musicradar_ios"
+crate-type = ["staticlib"]
+
+[dependencies]
+axum = "0.8"
+playback-rs = { path = "../playback-rs", default-features = false }
+server-core = { path = "../server-core" }
+tokio = { version = "1", features = ["net", "rt-multi-thread", "sync", "time"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
