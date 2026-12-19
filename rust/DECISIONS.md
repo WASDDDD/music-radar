@@ -315,3 +315,17 @@ Consequences: the app target has no Swift backend code left; the Rust static lib
 backend. Verified by the macOS CI build (compile + link + IPA); no device run. The legacy
 `ios/` wrapper project and the IDE-signed `ios-standalone/App/Resources/index.html` page are
 unchanged.
+
+## ADR-029: bundled webpki roots instead of the platform certificate store
+Status: accepted (2026-12-19)
+Context: the first all-Rust iOS build answered `{"error":"fetch failed"}` for playback: on iOS
+`rustls-native-certs` compiles its `unix` backend (target_os = "ios" is not "macos"), which reads
+`/etc/ssl/certs` — absent inside the iOS sandbox — so every HTTPS request failed certificate
+verification (reqwest reported it as `fetch failed`). The desktop build was fine because Linux
+has the CA files.
+Decision: `playback-rs` and `server-core` use reqwest's `rustls-tls-webpki-roots` (the Mozilla
+root set compiled into the binary, with ring) instead of `rustls-tls-native-roots`.
+Consequences: TLS roots are the same on every platform and do not depend on system files or the
+`SSL_CERT_FILE` environment; a corporate MITM proxy's own CA would no longer be trusted. Verified
+on the host: HTTPS routes (netease playlist proxy, 200) work after the switch; iOS verified by
+the CI build (run below).
