@@ -100,7 +100,7 @@ pub fn probe(path: &str) -> Option<ProbeOutcome> {
             return Some(r);
         };
         r.has_audio = true;
-        r.full_decoded = decode(av_asset, track, None);
+        r.full_decoded = decode(av_asset, &track, None);
         if r.duration > 0.0 {
             let start = (r.duration - 8.0).max(0.0);
             let range = unsafe {
@@ -109,7 +109,7 @@ pub fn probe(path: &str) -> Option<ProbeOutcome> {
                     duration: CMTime::new((5.0f64 * 600.0).round() as i64, 600),
                 }
             };
-            r.tail_decoded = decode(av_asset, track, Some(range));
+            r.tail_decoded = decode(av_asset, &track, Some(range));
         }
     }
     Some(r)
@@ -175,14 +175,12 @@ fn decode(asset: &AVAsset, track: &AVAssetTrack, range: Option<CMTimeRange>) -> 
             AVLinearPCMIsNonInterleaved.unwrap(),
         ]
     };
-    let objects: [Retained<AnyObject>; 4] = unsafe {
-        [
-            format_id.into(),
-            depth.into(),
-            is_float.into(),
-            non_interleaved.into(),
-        ]
-    };
+    let objects: [Retained<AnyObject>; 4] = [
+        format_id.into(),
+        depth.into(),
+        is_float.into(),
+        non_interleaved.into(),
+    ];
     let settings = NSDictionary::from_retained_objects(&keys, &objects);
     let output = unsafe {
         AVAssetReaderTrackOutput::assetReaderTrackOutputWithTrack_outputSettings(
