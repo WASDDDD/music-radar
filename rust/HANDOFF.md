@@ -102,3 +102,9 @@ ActivityKit cannot be called from Rust; UIKit/WebKit host kept as Swift glue, no
   100 rows rendered, computed styles follow the theme; iOS page loads the same layers without
   errors. Screenshots were unavailable (app in background) so geometry checks were done via
   getComputedStyle. HTTP cases re-recorded: index-get / index-html bodies updated, replay 47/47.
+
+## 2026-12-19 16:10: motion-only after operator review (ADR-034)
+- Both pages restored from `/root/work/drafts/index.before.html` / `ios-index.before.html` and
+  only the light motion layer (`mr-motion-lite` style + Anime.js script) appended.
+- Sources: `/root/work/drafts/mr-motion-lite.js` (+ `.css`). Theme CSS `aurora-theme.css` and
+  `aurora-motion.js` are kept in drafts but no longer embedded.
