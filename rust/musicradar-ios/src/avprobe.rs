@@ -89,7 +89,7 @@ pub fn probe(path: &str) -> Option<ProbeOutcome> {
     {
         let asset = unsafe { AVURLAsset::URLAssetWithURL_options(&url, None) };
         let av_asset: &AVAsset = &asset;
-        let seconds = unsafe { av_asset.duration() }.seconds();
+        let seconds = unsafe { av_asset.duration().seconds() };
         r.duration = if seconds.is_finite() && seconds > 0.0 {
             seconds
         } else {
