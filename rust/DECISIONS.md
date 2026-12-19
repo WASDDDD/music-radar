@@ -269,3 +269,23 @@ dependency key `reqwest` (the proxy's), while the playlist proxy glue uses it.
 Consequences: `rust/app` no longer contains the fallback path or any reference to `node`;
 verification is by cargo fmt/clippy/test and `app replay --build <binary>` (below), which are the
 checks the automated lift runs on the lifted copy.
+
+## ADR-027: the iOS app links the Rust backend as a static library (direction chosen 2026-12-19)
+Status: accepted (2026-12-19)
+Context: the operator asked for the Rust rewrite to reach the iOS app ("Rust 库进 iOS").
+`ios-standalone/App` used the Swift `HTTPServer` of `MusicRadarCore` for its routes. On iOS
+`ffprobe`/`ffmpeg` do not exist; the Swift core verifies audio with AVFoundation (`AudioProbe`).
+Decision: the HTTP routes moved to a shared library crate `rust/server-core` (`glue.rs` = the
+former `rust/app/src/units/playback.rs`, plus the iOS server's `/img` cover proxy when enabled);
+`rust/app` (desktop binary) and the new `rust/musicradar-ios` static library (`libmusicradar_ios.a`,
+C ABI `mradar_start` / `mradar_stop` / `mradar_set_probe` / `mradar_version`) serve the same
+router. `playback-rs` gained a host probe hook (`set_probe_hook`, `ProbeOutcome`): when set,
+`download()` verifies the file through it instead of ffprobe/ffmpeg. The Swift app installs
+AVFoundation as the hook (`Backend.swift`, bridging header `MusicRadarRust.h`) and starts the
+Rust server on 127.0.0.1:18772 with `Playback.shared.cacheDir/rust` as `MUSIC_CACHE`.
+`.github/workflows/ios-standalone.yml` builds the Rust static library for `aarch64-apple-ios`
+before the Xcode build (run 50446502518: success; IPA 2,869,551 bytes, sha256 54da3531…af60).
+Consequences: the WebView backend of the iOS app is Rust; the native download flow
+(`SongDownloadCoordinator`) still uses the Swift `Playback` (its own cache and AVFoundation
+verification) and was not rerouted. The iOS app's cache and the desktop default cache are
+separate. Everything was verified by the macOS CI build (compile + link + IPA); no device run.

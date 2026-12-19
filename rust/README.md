@@ -54,3 +54,12 @@ RUSTFLAGS="-C target-feature=-crt-static" CARGO_PROFILE_RELEASE_LTO=off rust-any
 ```
 
 The app crate itself builds as an ordinary (static) musl binary.
+
+## iOS (since 2026-12-19, ADR-027)
+
+The iOS app (`ios-standalone/App`) links `rust/musicradar-ios` (`libmusicradar_ios.a`, static
+library for `aarch64-apple-ios`) and starts the same HTTP backend in-process:
+`mradar_start(18772, cache_dir)`; AVFoundation is installed as the audio probe
+(`mradar_set_probe`) because iOS has no ffprobe/ffmpeg. `rust/server-core` holds the shared
+router (also the iOS server's `/img` proxy). Build: `.github/workflows/ios-standalone.yml`
+(workflow_dispatch) builds the Rust library, then the IPA.
