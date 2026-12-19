@@ -427,3 +427,18 @@ Both pages' CSP metas gained the SHA-256 of the new inline script (the existing 
 are untouched); app-cases were re-recorded (index bodies) and `app replay` still passes 47/47.
 The desktop app embeds the new page (rust/app rebuilt); the iOS page is embedded by
 `musicradar-ios` and shipped in the next IPA build.
+
+## ADR-034: revert the Aurora Glass theme; keep only a light motion layer (ADR-033 superseded in part)
+Status: accepted (2026-12-19, after operator feedback on the device: the theme clashed with the
+iOS light skin — `:root[data-theme="light"] .row{background:#fff!important}` out-ranked the
+override and produced white cards with light text; operator asked to keep the original design
+and "add a little on top").
+Decision: restore both pages from the pre-redesign originals; drop `<style id="mr-aurora">`
+entirely (no colour/layout changes). Append only `<style id="mr-motion-lite">` (spark/ripple
+helpers, 4 lines) and `<script id="mr-motion-lite">` = Anime.js 5.1.0 UMD + ~5 KB motion layer:
+cover pop-in on list refresh, Like Burst on `.heart`, press rebound, Toast spring, now-page
+staggered entrance (record-stage/track-info/controls), ambient drift, download-sheet cascade,
+ripple rings on play/download. CSP meta hash replaced accordingly; app-cases re-recorded; replay
+47/47. Verified in browser: pages show the original skins again (rowBg rgba(255,255,255,.42)
+desktop light frosted; iOS preview light rgb(255,255,255), go #3478f6), `anime.version 5.1.0`,
+`__mrMotion.version lite-1`, errors [].
