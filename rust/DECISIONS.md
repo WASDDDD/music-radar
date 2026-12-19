@@ -381,3 +381,29 @@ URLSession-free): AppDelegate, ViewController, LiveActivityManager, AudioProbe (
 decode callback), Backend/RustBridge (FFI wrappers), SongDownloadCoordinator (document picker
 and flow orchestration) and the Widget. Verified by the macOS CI build (compile + link + IPA);
 no device run of the new export path.
+
+## ADR-032: the AVFoundation audio probe is Rust too (objc2); WidgetKit/Live Activity stay Swift
+Status: accepted (2026-12-19)
+Context: after ADR-031 the only Swift logic left was the AVFoundation probe (`AudioProbe.swift`)
+and the UIKit/WebKit host. The operator asked for the Swift to be Rust as well.
+Decision: `rust/musicradar-ios/src/avprobe.rs` (`#[cfg(any(target_os = "ios", target_os =
+"macos"))]`) re-implements `AudioProbe.probe` with objc2: `AVAudioFile` whole-file decode with a
+65 536-frame `AVAudioPCMBuffer`, tail seek and tail read, duration = frames / sample rate;
+fallback `AVURLAsset` + `AVAssetReader` + `AVAssetReaderTrackOutput` (16-bit linear PCM) whole
+and 5 s tail passes. The same header sniff picks the symlink suffix (`<token>.audio.<ext>`) as
+before. `probe_adapter` uses the C probe only if the app installed one via `mradar_set_probe`,
+otherwise `avprobe::probe`; `mradar_init` installs the playback probe hook unconditionally.
+`AudioProbe.swift` is deleted; `Backend.swift` no longer installs a probe. `musicradar-ios` gains
+objc2 / objc2-foundation / objc2-av-foundation / objc2-avf-audio / objc2-core-media dependencies
+(Apple targets only). The CI workflow runs `cargo test --manifest-path rust/musicradar-ios/Cargo.toml
+--lib` on the macOS runner first: `avprobe::tests::probes_a_wav_file` (a generated 12 s WAV →
+hasAudio / fullDecoded / tailDecoded / duration ≈ 12) passed (run 50458977612), then the iOS
+static library and the IPA built.
+Consequences: the remaining Swift is UI/platform only and cannot all move to Rust:
+- `MusicRadarWidget.swift` + `MusicRadarAttributes.swift` + `LiveActivityManager.swift`: WidgetKit /
+  SwiftUI / ActivityKit are Swift-only frameworks with no Objective-C runtime interface; Rust
+  cannot define a Widget or a Live Activity.
+- `AppDelegate.swift`, `ViewController.swift` (WKWebView, JS bridge, MediaPlayer/AVAudioSession),
+  `SongDownloadCoordinator.swift` (UIDocumentPicker + flow), `Backend.swift`/`RustBridge.swift`
+  (FFI wrappers): UIKit/WebKit calls through objc2 are technically possible but a full UIKit host
+  rewritten in Rust cannot be verified here (no device or simulator run); kept as Swift glue.
