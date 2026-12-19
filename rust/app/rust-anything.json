@@ -1,0 +1,46 @@
+{
+  "schema": "rust-anything/front-door@1",
+  "name": "server",
+  "commands": [],
+  "units": [
+    {
+      "name": "playback",
+      "crate": "playback-rs",
+      "path": "../playback-rs",
+      "commands": [],
+      "routes": [
+        "*"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_PLAYBACK"
+    }
+  ],
+  "kind": "http",
+  "routes": [
+    "GET /favicon.ico",
+    "GET /api/health",
+    "HEAD /api/health",
+    "GET /",
+    "HEAD /",
+    "GET /index.html",
+    "GET /index.html/",
+    "HEAD /.netlify/functions/lyric",
+    "GET /.netlify/functions/lyric",
+    "GET /manifest.webmanifest",
+    "GET /media/not-a-token",
+    "GET /media/",
+    "GET /media/abc/def",
+    "GET /media/0123456789abcdef0123456789abcdef0123",
+    "GET /media/0123456789ABCDEF0123456789ABCDEF0123",
+    "DELETE /",
+    "OPTIONS /api/health",
+    "POST /api/health",
+    "PUT /index.html",
+    "GET /nope",
+    "HEAD /nope",
+    "GET /%2e%2e/package.json",
+    "GET /.netlify/functions/playback",
+    "GET /.netlify/functions/playlist",
+    "GET /.netlify/functions/search",
+    "GET /.netlify/functions/unknown"
+  ]
+}

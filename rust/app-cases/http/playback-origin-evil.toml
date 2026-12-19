@@ -1,0 +1,15 @@
+[request]
+method = "GET"
+path = "/.netlify/functions/playback?source=kuwo&id=1"
+
+[request.headers]
+Origin = "http://evil.example"
+
+[response]
+status = 403
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store"
+content-type = "application/json; charset=utf-8"
+x-content-type-options = "nosniff"

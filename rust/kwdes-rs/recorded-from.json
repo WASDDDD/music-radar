@@ -1,0 +1,67 @@
+{
+  "unit": "kwDES.mjs",
+  "files": 1,
+  "fingerprint": "f8008bb470d4a6f1",
+  "file_sha256": {
+    "kwDES.mjs": "0c3c8b90c1129c9be2b33f908d8ffc382f814d15da1ab78b9f9eb8ccb73cb590"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": "LCL-8"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "C.UTF-8"
+  },
+  "cases": 151,
+  "cases_hash": "9f7baea7e27298c6",
+  "coverage": {
+    "lines": 556,
+    "reached": 556,
+    "files": [
+      {
+        "file": "kwDES.mjs",
+        "lines": 556,
+        "reached": 556,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 151,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "kwDES.mjs"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v22.23.5",
+    "v8": "12.4.254.21-node.57",
+    "icu": "74.2",
+    "unicode": "15.1",
+    "tz": "2023c",
+    "cldr": "44.1",
+    "intl_locale": "en-US"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/kwdes-rs",
+      "--count",
+      "0",
+      "--inputs",
+      "rust/kwdes-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

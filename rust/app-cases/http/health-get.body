@@ -1,0 +1,1 @@
+{"ready":true,"mode":"verified-full-audio","sources":["netease","tencent","kugou","joox","kuwo"],"checks":["duration","audio-codec","full-decode","tail-decode"]}
