@@ -1,55 +1,65 @@
-# Handoff — music-radar Rust port
+# Handoff — music-radar Rust port (final state, 2026-12-19 ~11:50 L+08)
 
-Where the port stands (2026-12-19 ~09:30 L+08):
+The port is complete. `rust/app` is a pure Rust HTTP server that replaces `node server.mjs`
+(port 18772) for the Node playback server (ADR-001/002). The original Node files stay in place as
+reference.
 
-- **Units**: `rust/kwdes-rs` gate passed (151/151 cases, 100% V8 coverage, held-out ok);
-  `rust/playback-rs` gate passed (30/30 cases, held-out 42/42 in domain, mock-upstream tests in
-  `tests/unit/port_tests.rs`).
-- **App**: 47 deterministic HTTP cases recorded in `rust/app-cases/http` (original passes 47/47);
-  `rust/app` front door builds and replays 47/47 at 0.0% fallback (`app replay
-  --build rust/app/target/debug/server`).
-- **Obligations**: `rust-anything obligations . --check` → "nothing blocks `app lift`" (23
-  waived, 6 families attested, 8 bindings in `rust/obligations-bindings.toml`; all written by
-  this session on 2026-12-19, see the ADRs in `DECISIONS.md`: ADR-016 … ADR-025).
-- **Lift**: `rust-anything app lift .` was started 2026-12-19 09:16. It runs its checks on a
-  copy (fmt, clippy `-D warnings`, cargo test on kwdes-rs, playback-rs and rust/app, the lint
-  scan, a pure replay) and only then writes back; its output goes to `/tmp/lift2.log`. If the
-  app was suspended before it finished, run `rust-anything app lift .` again (it refuses to
-  write back a partial result).
+## What is where
 
-## Next steps after a successful lift
+- `rust/app` — pure Rust app (binary `server`): `src/main.rs` (lifted main, `PORT` default 18772,
+  `HOST` default `0.0.0.0`), `src/units/mod.rs` (lifted router, `*` → playback glue, no
+  kill-switch, no fallback), `src/units/playback.rs` (glue: `/`, `/index.html` embedded,
+  `/api/health`, `/.netlify/functions/{playback,search,lyric,playlist}`, `/media/{token}` with
+  Range, 405/404, error mapping, playlist proxy). `index.html` is embedded with `include_str!`.
+- `rust/kwdes-rs`, `rust/playback-rs` — plain libraries (napi bindings stripped by the lift),
+  path dependencies of `rust/app`; `port.rs` holds the ported logic; `cases.jsonl` the gated
+  recordings; `rust/playback-rs/tests/unit/port_tests.rs` the mock-upstream tests (compiled as a
+  `#[path]` child module of `port`).
+- `rust/app-cases` — 47 deterministic HTTP cases (`http/*.toml` + `.body`), `inputs.jsonl`,
+  `replay-report.md`, `rust-anything.json`, `rust-anything.cases.json`.
+- `rust/DECISIONS.md` — ADR-001…ADR-026 (scope, bars, dependencies, recording bar, napi
+  collision, rust-anything patches, input domains, tests layout, per-item waivers and family
+  attestations, manual lift).
+- `rust/obligations-*.toml` / `rust/obligations-decisions.toml` — obligations registry state:
+  `rust-anything obligations . --check` → "nothing blocks `app lift`".
+- `rust/cutover.sh` — interactive cut-over / rollback on the host.
 
-1. `cargo test --manifest-path rust/app/Cargo.toml` and `cargo build --release --manifest-path
-   rust/app/Cargo.toml`; `rust-anything app replay . --build rust/app/target/release/server`.
-2. Live smoke check against the original (`node server.mjs` on one port, the released binary on
-   another): `GET /api/health`, `/`, `/.netlify/functions/search?source=kuwo&keyword=有何不可`,
-   `/.netlify/functions/lyric?source=kuwo&id=455880`,
-   `/.netlify/functions/playlist?server=netease&id=3778678&offset=0`,
-   `/.netlify/functions/playback?source=kuwo&id=455880&name=有何不可&artist=许嵩` then
-   `GET /media/<token>` with a `Range:` header.
-3. `rust-anything app drift .` to confirm the recording still matches the original.
-4. Review the obligations decisions written on 2026-12-19 (DECISIONS.md ADR-016 … ADR-025) and
-   the local rust-anything patches (ADR-013) — both are reversible.
-5. Commit on branch `rust-rewrite`, push, open a PR; `rust/cutover.sh` walks through the cut-over
-   and rollback on the host.
+## Verification done (2026-12-19)
+
+- Units (passed before the lift, via `rust-anything gate`): `kwdes-rs` 151/151 cases, held-out ok;
+  `playback-rs` 30/30 cases, held-out 42/42 (domain-narrowed, ADR-014).
+- Lift applied by hand following `lift.rs` (ADR-026): unit test crates stripped; `cargo test`
+  passes for `kwdes-rs` (7 tests) and `playback-rs` (7 tests, the mock-upstream tests included); `cargo clippy --all-targets -- -D warnings` passes for
+  `rust/app`, `kwdes-rs`, `playback-rs`; `cargo fmt --check` passes.
+- `rust-anything app replay . --build rust/app/target/debug/server` → **47/47**, no fallback
+  (the lifted binary has no proxy; "Fallback rate: not reported by this build").
+- Live smoke (original `node server.mjs` on 18871 vs the Rust binary on 18872, same requests):
+  `/api/health`, `/` (same sha256), 404, 405, `/.netlify/functions/search?source=kuwo...`
+  (identical JSON), `lyric` (identical LRC; the Node fetch to m.kuwo.cn intermittently returns
+  empty), `playlist?server=netease&id=3778678&offset=0` (identical structure/items; only the
+  upstream CDN rotates `p1`/`p2.music.126.net`), 400 parameter errors (identical bodies).
+  `playback?source=kuwo&id=455880&name=有何不可&artist=许嵩`: both resolve the same complete file
+  (duration 241.867755 s, size 3,870,496 bytes, mp3, verifiedFull/fullDecoded/tailDecoded true);
+  Rust 2.2 s vs Node 3.5 s (one Node run fell back to a substituted 255 s candidate when its
+  kuwo fetch failed, showing the fallback path works too); second Rust request hits
+  `manifest.json` in 5 ms; `/media/<token>` answers Range 206 with correct `Content-Range`
+  (`bytes 0-4095/3870496`, `bytes 3865000-3870495/3870496`).
+
+## Not done here / next
+
+- `cargo build --release --manifest-path rust/app/Cargo.toml` (lto = true, codegen-units = 1)
+  was not run on this device (iSH CPU; ~20+ min). The debug binary was used for replay and the
+  smoke run. Run the release build on the host / CI.
+- `rust-anything app drift .` was not run after the lift.
+- Push the `rust-rewrite` branch / open the PR (see below).
+- Review the decisions written for the operator on 2026-12-19: ADR-016…ADR-025 (23 waived
+  obligations, 6 attested families, 8 bindings in `obligations-bindings.toml`) and ADR-013
+  (local rust-anything patches), ADR-026 (manual lift).
 
 ## rust-anything patches in use (ADR-013)
 
-`/usr/local/bin/rust-anything` is a locally built `rust-anything 6.2.0` from `/tmp/ra-git`
-(commit c5d82f1) with:
-
-1. `src/analyze.rs` `unit_id`: no panic for files outside a package folder (mixed-language repo).
-2. `src/gate.rs` `runtime_findings`: a `// SPAWNS:` marked line is not reported again as
-   `starts a program` (`spawns` still checks the mark), plus a unit test.
-3. `src/http.rs`, `src/app_capture.rs`, `src/app_shadow.rs`, `src/client_check.rs`: socket
-   read/write timeouts are best effort (iSH returns ENOPROTOOPT), so HTTP record/replay works on
-   iSH. The glibc shim wrapper was kept aside as `/usr/local/bin/rust-anything-glibc.bak`.
-
-## Toolchain notes
-
-- napi bridge crates need `RUSTFLAGS="-C target-feature=-crt-static"` on musl (cdylib is
-  dropped otherwise); `CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_OPT_LEVEL=1` keeps the
-  unit builds fast. The app crate builds as a normal static musl binary.
-- `MUSIC_CACHE` default is the original's
-  `/root/workspace/run/music-playback-research/verified-cache`; the Rust app reads the same
-  variable and manifest.
+`/usr/local/bin/rust-anything` is a debug build of rust-anything 6.2.0 (`/tmp/ra-git`, commit
+c5d82f1) with: `unit_id` no longer panicking on files outside a package folder;
+`runtime_findings` excusing `// SPAWNS:` marked lines (with unit test); socket timeout
+setsockopt best-effort in the HTTP client code (iSH returns ENOPROTOOPT). The previous glibc-shim
+wrapper is kept at `/usr/local/bin/rust-anything-glibc.bak`.

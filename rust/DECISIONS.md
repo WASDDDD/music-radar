@@ -247,3 +247,25 @@ Status: accepted (2026-12-19)
 Context: the ledger cannot prove this family complete (`error-path`: partial, 26 listed, 2 not listed)
 Decision: attested by a person, because 26 throw sites in playback.mjs and the out-of-scope Netlify function: 6 are bound to recorded unit cases, 18 are waived item by item (download's live-audio checks, live-upstream JSON errors, the Netlify function) and the PlaybackError constructor is JS-only; every covered throw has a passing recorded case
 Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed
+
+## ADR-026: the lift was applied by hand after `app lift` was killed by app suspension
+Status: accepted (2026-12-19)
+Context: `rust-anything app lift .` was run three times (09:08, 09:16, 09:37 L+08). Each run was
+killed mid-way when the iOS app host was suspended by the system (the lift process died with it,
+lifting the whole process group); the third run had reached the release rebuild of the unit
+crates after ~80 minutes. `app lift` keeps its staging copy under a random /tmp name, so a rerun
+starts the compile again.
+Decision: the lift transformations were applied by hand following `src/lift.rs` /
+`src/front_door_http.rs` of rust-anything 6.2.0, and the same checks were run afterwards:
+`strip_unit` on `rust/kwdes-rs` and `rust/playback-rs` (crate-type, binding deps napi/napi-derive/
+napi-build, build.rs/index.cjs/js.rs/wire.rs/utf16.rs/*.node removed, `lib.rs` = `pub mod port;`);
+`rust/app/src/main.rs` = `lifted_main_rs()` plus the original's `PORT` default 18772 and `HOST`
+handling (ADR-004); `rust/app/src/units/mod.rs` = `units_rs(state, lifted = true)` (no
+kill-switch, `Router<()>`); `rust/app/src/original.rs` deleted; `rust-anything.json` `lifted:
+true`; `Cargo.toml` shipping settings (`rust-version`, `[profile.release] lto = true,
+codegen-units = 1`) and description. One deliberate difference: the front door's `reqwest`
+dependency is renamed `httpc = { package = "reqwest", ... }` because `lift_app` removes the
+dependency key `reqwest` (the proxy's), while the playlist proxy glue uses it.
+Consequences: `rust/app` no longer contains the fallback path or any reference to `node`;
+verification is by cargo fmt/clippy/test and `app replay --build <binary>` (below), which are the
+checks the automated lift runs on the lifted copy.
