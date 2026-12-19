@@ -20,6 +20,9 @@ use std::sync::Mutex;
 
 use playback_rs::port::ProbeOutcome;
 
+#[cfg(any(target_os = "ios", target_os = "macos"))]
+mod avprobe;
+
 /// The page bundled into the iOS app (with the native bridge, `MRHost` / `mrDownload`).
 const INDEX_HTML: &str = include_str!("../../../ios-standalone/App/Resources/index.html");
 
@@ -45,9 +48,26 @@ struct ServerHandle {
 
 static SERVER: Mutex<Option<ServerHandle>> = Mutex::new(None);
 
-/// The adapter `playback-rs` calls for every downloaded file while the app's probe is installed.
+/// The adapter `playback-rs` calls for every downloaded file: the app's C probe when one is
+/// installed, otherwise the in-process AVFoundation probe (Apple targets).
 fn probe_adapter(path: &str) -> Option<ProbeOutcome> {
-    let probe = (*PROBE.lock().ok()?).as_ref().copied()?;
+    if let Ok(g) = PROBE.lock()
+        && let Some(probe) = *g
+    {
+        return call_probe_fn(probe, path);
+    }
+    #[cfg(any(target_os = "ios", target_os = "macos"))]
+    {
+        return avprobe::probe(path);
+    }
+    #[cfg(not(any(target_os = "ios", target_os = "macos")))]
+    {
+        None
+    }
+}
+
+/// Calls the C probe the app installed (`mradar_set_probe`).
+fn call_probe_fn(probe: ProbeFn, path: &str) -> Option<ProbeOutcome> {
     let cpath = CString::new(path).ok()?;
     let mut duration: f64 = 0.0;
     let mut has_audio: c_int = 0;
@@ -199,9 +219,7 @@ fn init_common(cache: &str) -> bool {
     // SAFETY: called before the engine state is first created (main thread at launch); the
     // engine reads MUSIC_CACHE once, in `engine()`, on the first call that needs it.
     unsafe { std::env::set_var("MUSIC_CACHE", cache) };
-    if PROBE.lock().map(|g| g.is_some()).unwrap_or(false) {
-        playback_rs::port::set_probe_hook(probe_adapter);
-    }
+    playback_rs::port::set_probe_hook(probe_adapter);
     if RT.get().is_none() {
         match tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)

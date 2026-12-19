@@ -23,3 +23,10 @@ url = "2"
 [profile.release]
 lto = true
 codegen-units = 1
+
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
+objc2 = "0.6"
+objc2-av-foundation = { version = "0.3", default-features = false, features = ["AVAsset", "AVAssetReader", "AVAssetReaderOutput", "AVAssetTrack", "AVMediaFormat"] }
+objc2-avf-audio = { version = "0.3", default-features = false, features = ["AVAudioBuffer", "AVAudioFile", "AVAudioFormat", "AVAudioSettings", "AVAudioTypes"] }
+objc2-core-media = { version = "0.3", default-features = false, features = ["CMTime", "CMTimeRange"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSArray", "NSDictionary", "NSObject", "NSString", "NSURL", "std"] }
