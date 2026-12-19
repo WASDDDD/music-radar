@@ -94,3 +94,11 @@ CI run 50458977612: macOS host test `avprobe::tests::probes_a_wav_file` passed, 
 library + IPA. IPA v5: `/var/minis/workspace/music-radar-ipa/MusicRadar-standalone-allrust-v5-unsigned.ipa`
 (2,919,896 B, sha256 b3df476e…7497). Remaining Swift is UI/platform only (WidgetKit/SwiftUI/
 ActivityKit cannot be called from Rust; UIKit/WebKit host kept as Swift glue, not rewritten).
+
+## 2026-12-19 evening: Aurora Glass UI (ADR-033)
+- Both pages gained `<style id="mr-aurora">` (theme override) + `<script id="mr-aurora-motion">`
+  (Anime.js 5.1.0 UMD inline + motion layer). Files live in `/root/work/drafts/` (source copies).
+- Verified in the built-in browser on 127.0.0.1:18710: `anime.version = 5.1.0`, motion errors [],
+  100 rows rendered, computed styles follow the theme; iOS page loads the same layers without
+  errors. Screenshots were unavailable (app in background) so geometry checks were done via
+  getComputedStyle. HTTP cases re-recorded: index-get / index-html bodies updated, replay 47/47.

@@ -407,3 +407,23 @@ Consequences: the remaining Swift is UI/platform only and cannot all move to Rus
   `SongDownloadCoordinator.swift` (UIDocumentPicker + flow), `Backend.swift`/`RustBridge.swift`
   (FFI wrappers): UIKit/WebKit calls through objc2 are technically possible but a full UIKit host
   rewritten in Rust cannot be verified here (no device or simulator run); kept as Swift glue.
+
+## ADR-033: Aurora Glass UI redesign with Anime.js and UI-Moments style motion
+Status: accepted (2026-12-19)
+Context: the pages (`index.html`, `ios-standalone/App/Resources/index.html`) kept their original
+Miuix / 汽水橙红 skins; the operator asked to redo the UI and motion with Anime.js and the
+UI Moments interaction language (guanmo-ai/ui-moments, MIT).
+Decision: rather than rewriting the pages' scripts, a new theme layer `<style id="mr-aurora">`
+and a motion layer `<script id="mr-aurora-motion">` (Anime.js 5.1.0 UMD, MIT, bundled inline,
+followed by ~10 KB of motion code) are appended before `</body>` of both pages. The theme
+overrides the Miuix / 汽水 rules with an "Aurora Glass" look (violet→cyan→mint accents, aurora
+background, glass cards, floating player dock, cool-toned vinyl / tonearm / lyrics, glow
+progress bar). The motion layer is event/delegation + MutationObserver only: entrance
+choreography, Domino-style row stagger, Leaf-Tabs ink indicator on the now page, Like Burst
+sparks on `.heart`, download/play ripple rings (Download Ring), press rebound, Toasts springing
+up, now-page magnet entrance, ambient drift, download-sheet cascade. It honours
+`prefers-reduced-motion` and records failures in `window.__mrMotion.errors`.
+Both pages' CSP metas gained the SHA-256 of the new inline script (the existing script hashes
+are untouched); app-cases were re-recorded (index bodies) and `app replay` still passes 47/47.
+The desktop app embeds the new page (rust/app rebuilt); the iOS page is embedded by
+`musicradar-ios` and shipped in the next IPA build.
