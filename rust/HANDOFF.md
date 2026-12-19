@@ -108,3 +108,7 @@ ActivityKit cannot be called from Rust; UIKit/WebKit host kept as Swift glue, no
   only the light motion layer (`mr-motion-lite` style + Anime.js script) appended.
 - Sources: `/root/work/drafts/mr-motion-lite.js` (+ `.css`). Theme CSS `aurora-theme.css` and
   `aurora-motion.js` are kept in drafts but no longer embedded.
+
+## 2026-12-19 16:40: UI work withdrawn (ADR-035)
+- `index.html` and `ios-standalone/App/Resources/index.html` identical to commit `2a4a919`
+  (pre-UI). All motion/theme files live only in `/root/work/drafts/`.
