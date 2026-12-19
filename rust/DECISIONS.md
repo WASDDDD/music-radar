@@ -449,3 +449,12 @@ switch (`.lyrics-mode`) and on pause/play/prev/next (`.playing`), because the cl
 treated any `#nowPage` class change as an entrance. It now tracks the previous `.on` state and
 runs `nowEnter` only on an off→on transition (verified: `__mrMotion.enters` 0 → 1 on open, stays 1
 through lyrics-mode/playing toggles, 2 after close+reopen).
+
+## ADR-035: remove every UI/motion change; restore the original pages (supersedes ADR-033, ADR-034)
+Status: accepted (2026-12-19 16:40, operator: "算了还是什么动效都别加了").
+Decision: both `index.html` and `ios-standalone/App/Resources/index.html` are restored byte-for-byte
+to their state before the UI work (`git diff 2a4a919` is empty): no `<style id="mr-aurora">`,
+no `<style id="mr-motion-lite">`, no Anime.js `<script>`, CSP metas back to their original two
+hashes. The theme/motion drafts stay in `/root/work/drafts/` only as history. app-cases were
+re-recorded (index bodies) and `app replay` passes 47/47; rust/app rebuilt; the next IPA build
+ships the untouched original UI.
