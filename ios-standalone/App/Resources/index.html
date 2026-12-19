@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- 仅允许本页面的音乐播放器脚本，阻止托管平台注入的推广浮层。修改脚本后须重算 SHA-256。 -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-0eYTyaFYCwlIdpHCkGtTkuhMrhYMgoKd0nxGsX96VfE=' 'sha256-jEtGqj+tgyFRszRP2B3i5+DJiETuRq5ZiGZeqx3z3RY=' 'sha256-9thQOp4Am3Y+7OieSI6UiG+9O1WyN+KJ+t4akxKE4Xs=' 'sha256-2gsm/AM3mwiFD7fvTRkct7BpD7G//pUlK4hWga7pOBI=' 'sha256-ibfYvONs1wFqwPna4i5DI06M/oMtfbHy91rM8+yc/EA=' 'sha256-LEfbt9niSzwQ48U7hoosrViERUlJx3VwYsW7lwSpgB0='; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-0eYTyaFYCwlIdpHCkGtTkuhMrhYMgoKd0nxGsX96VfE=' 'sha256-jEtGqj+tgyFRszRP2B3i5+DJiETuRq5ZiGZeqx3z3RY=' 'sha256-9thQOp4Am3Y+7OieSI6UiG+9O1WyN+KJ+t4akxKE4Xs=' 'sha256-2gsm/AM3mwiFD7fvTRkct7BpD7G//pUlK4hWga7pOBI=' 'sha256-ibfYvONs1wFqwPna4i5DI06M/oMtfbHy91rM8+yc/EA=' 'sha256-fopFtu7C+kLn5ZuFJL6qfVaioUZddhsF2O5yTfuAahs='; object-src 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#090b12">
 <title>音乐雷达 · 中文音乐</title>
@@ -3300,9 +3300,20 @@ if (location.search.includes('selftest=1')){
     var controls = $$('.now-controls button', nowPage);
     if (controls.length) A.animate(controls, { y: [12, 0], opacity: [0, 1], duration: 560, ease: 'outExpo', delay: A.stagger(36, { start: 140 }) });
   }
-  if (nowPage) new MutationObserver(safe(function () {
-    if (nowPage.classList.contains('on')) requestAnimationFrame(safe(nowEnter));
-  })).observe(nowPage, { attributes: true, attributeFilter: ['class'] });
+  // 只在播放页由「关闭 -> 打开」时入场一次：切到歌词/封面（lyrics-mode）、
+  // 播放/暂停（playing）、上一首/下一首等只是改 #nowPage 的 class，不重新播放入场动画。
+  if (nowPage) {
+    var wasOn = nowPage.classList.contains('on');
+    win.__mrMotion.enters = 0;
+    new MutationObserver(safe(function () {
+      var isOn = nowPage.classList.contains('on');
+      if (isOn && !wasOn) {
+        win.__mrMotion.enters++;
+        requestAnimationFrame(safe(nowEnter));
+      }
+      wasOn = isOn;
+    })).observe(nowPage, { attributes: true, attributeFilter: ['class'] });
+  }
 
   /* 6. 播放页背景缓慢漂移 */
   var ambient = $('.now-ambient img');
