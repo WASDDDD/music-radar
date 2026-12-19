@@ -33,6 +33,33 @@ const QQ_UA: &str = "Mozilla/5.0";
 const QQ_REF: &str = "https://y.qq.com/";
 
 // ---------------------------------------------------------------------------------------------
+// Audio verification hook
+// ---------------------------------------------------------------------------------------------
+
+/// What an audio verifier reports for a downloaded file: the original's `ffprobe` answer
+/// (duration, an audio stream, codec) and the two `ffmpeg` decode runs (whole file, and the
+/// 5 s tail starting 8 s before the end).
+#[derive(Clone, Debug)]
+pub struct ProbeOutcome {
+    pub duration: f64,
+    pub codec: String,
+    pub has_audio: bool,
+    pub full_decoded: bool,
+    pub tail_decoded: bool,
+}
+
+/// A host-supplied audio verifier: the iOS app's AVFoundation probe, used where `ffprobe` and
+/// `ffmpeg` do not exist. Installed by `rust/musicradar-ios`; `None` keeps ffprobe/ffmpeg.
+pub type ProbeHook = fn(&str) -> Option<ProbeOutcome>;
+
+static PROBE_HOOK: OnceLock<ProbeHook> = OnceLock::new();
+
+/// Installs the host's audio verifier (first call wins).
+pub fn set_probe_hook(hook: ProbeHook) {
+    let _ = PROBE_HOOK.set(hook);
+}
+
+// ---------------------------------------------------------------------------------------------
 // Upstream endpoints — the original's literal URLs, in one table so tests can point a local
 // mock server at them.
 // ---------------------------------------------------------------------------------------------
@@ -1548,32 +1575,61 @@ async fn download(e: &Engine, meta: &Value) -> Result<Value, String> {
         .map_err(|er| format!("Error: {er}"))?;
     let file_s = file.to_string_lossy().into_owned();
 
-    let probe_args: Vec<String> = [
-        "-v",
-        "error",
-        "-show_entries",
-        "format=duration:stream=codec_type,codec_name",
-        "-of",
-        "json",
-    ]
-    .iter()
-    .map(|s| s.to_string())
-    .chain(std::iter::once(file_s.clone()))
-    .collect();
-    let probe = command("ffprobe", &probe_args).await?;
-    let info: Value = serde_json::from_str(&probe).map_err(|er| format!("SyntaxError: {er}"))?;
-
-    let duration = get(&info, "format")
-        .and_then(|f| get(f, "duration"))
-        .map(js_number)
-        .unwrap_or(f64::NAN);
-    let streams: Vec<Value> = get(&info, "streams")
-        .and_then(|s| s.as_array())
-        .cloned()
-        .unwrap_or_default();
-    let has_audio = streams
+    // `ffprobe` gives duration, audio stream and codec; two `ffmpeg` runs decode the whole file
+    // and its tail. On a host without those tools (the iOS app) an installed probe hook answers
+    // for both, through AVFoundation.
+    let (duration, has_audio, codec, tags, decodes) = if let Some(hook) = PROBE_HOOK.get() {
+        match hook(&file_s) {
+            Some(o) => (
+                o.duration,
+                o.has_audio,
+                o.codec,
+                None,
+                Some((o.full_decoded, o.tail_decoded)),
+            ),
+            None => {
+                return Err(pb(
+                    "INVALID_AUDIO",
+                    "ffprobe 音频核验失败: 无法读取音频文件",
+                ));
+            }
+        }
+    } else {
+        let probe_args: Vec<String> = [
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration:stream=codec_type,codec_name",
+            "-of",
+            "json",
+        ]
         .iter()
-        .any(|s| get(s, "codec_type").map(js_string).as_deref() == Some("audio"));
+        .map(|s| s.to_string())
+        .chain(std::iter::once(file_s.clone()))
+        .collect();
+        let probe = command("ffprobe", &probe_args).await?;
+        let info: Value =
+            serde_json::from_str(&probe).map_err(|er| format!("SyntaxError: {er}"))?;
+        let duration = get(&info, "format")
+            .and_then(|f| get(f, "duration"))
+            .map(js_number)
+            .unwrap_or(f64::NAN);
+        let streams: Vec<Value> = get(&info, "streams")
+            .and_then(|s| s.as_array())
+            .cloned()
+            .unwrap_or_default();
+        let has_audio = streams
+            .iter()
+            .any(|s| get(s, "codec_type").map(js_string).as_deref() == Some("audio"));
+        let codec = streams
+            .iter()
+            .find(|s| get(s, "codec_type").map(js_string).as_deref() == Some("audio"))
+            .and_then(|s| get(s, "codec_name"))
+            .map(js_string)
+            .unwrap_or_else(|| "undefined".to_string());
+        let tags = get(&info, "format").and_then(|f| get(f, "tags")).cloned();
+        (duration, has_audio, codec, tags, None)
+    };
     if !has_audio || !duration.is_finite() || duration < 10.0 {
         return Err(pb("INVALID_AUDIO", "文件不是可播放歌曲"));
     }
@@ -1598,21 +1654,17 @@ async fn download(e: &Engine, meta: &Value) -> Result<Value, String> {
             "音频时长与原曲不符，已拒绝试听或错误版本",
         ));
     }
-    if let Some(vt) = verify_tags {
-        let tags = get(&info, "format")
-            .and_then(|f| get(f, "tags"))
-            .cloned()
-            .unwrap_or_else(|| json!({}));
+    if let (Some(vt), Some(tags)) = (verify_tags, tags.as_ref()) {
         let tt = str_or(
-            get(&tags, "title")
+            get(tags, "title")
                 .filter(|v| truthy(v))
-                .or_else(|| get(&tags, "TITLE")),
+                .or_else(|| get(tags, "TITLE")),
             "",
         );
         let ta = str_or(
-            get(&tags, "artist")
+            get(tags, "artist")
                 .filter(|v| truthy(v))
-                .or_else(|| get(&tags, "ARTIST")),
+                .or_else(|| get(tags, "ARTIST")),
             "",
         );
         if !tt.is_empty() && !loose_name(&tt, &js_string(get(vt, "title").unwrap_or(&Value::Null)))
@@ -1625,29 +1677,34 @@ async fn download(e: &Engine, meta: &Value) -> Result<Value, String> {
             return Err(pb("INVALID_AUDIO", "音频标签歌手与目标不符，已拒绝"));
         }
     }
+    match decodes {
+        Some((full, tail)) => {
+            if !full {
+                return Err(pb("INVALID_AUDIO", "ffmpeg 音频核验失败: 整文件解码失败"));
+            }
+            if !tail {
+                return Err(pb("INVALID_AUDIO", "ffmpeg 音频核验失败: 尾段解码失败"));
+            }
+        }
+        None => {
+            let full_args: Vec<String> = [
+                "-v", "error", "-xerror", "-i", &file_s, "-vn", "-f", "null", "-",
+            ]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+            command("ffmpeg", &full_args).await?;
+            let tail_args: Vec<String> = [
+                "-v", "error", "-xerror", "-sseof", "-8", "-i", &file_s, "-t", "5", "-vn", "-f",
+                "null", "-",
+            ]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+            command("ffmpeg", &tail_args).await?;
+        }
+    }
 
-    let full_args: Vec<String> = [
-        "-v", "error", "-xerror", "-i", &file_s, "-vn", "-f", "null", "-",
-    ]
-    .iter()
-    .map(|s| s.to_string())
-    .collect();
-    command("ffmpeg", &full_args).await?;
-    let tail_args: Vec<String> = [
-        "-v", "error", "-xerror", "-sseof", "-8", "-i", &file_s, "-t", "5", "-vn", "-f", "null",
-        "-",
-    ]
-    .iter()
-    .map(|s| s.to_string())
-    .collect();
-    command("ffmpeg", &tail_args).await?;
-
-    let codec = streams
-        .iter()
-        .find(|s| get(s, "codec_type").map(js_string).as_deref() == Some("audio"))
-        .and_then(|s| get(s, "codec_name"))
-        .map(js_string)
-        .unwrap_or_else(|| "undefined".to_string());
     let mime = match codec.as_str() {
         "mp3" => "audio/mpeg",
         "flac" => "audio/flac",

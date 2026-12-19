@@ -1,8 +1,7 @@
-//! Glue from the front door to `playback-rs`: every route of the original `server.mjs`, answered
-//! in Rust. `route` is the route as wired (`*` here), `params` its path parameters, `req` the
-//! request.
+//! Every route of the original `server.mjs`, answered in Rust (plus the iOS server's `/img`
+//! cover proxy when asked for): one `handle(request)` shared by the desktop binary and the iOS
+//! static library.
 
-use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use axum::body::Body;
@@ -13,9 +12,10 @@ use axum::response::Response;
 use serde_json::{Value, json};
 use url::Url;
 
-const INDEX_HTML: &str = include_str!("../../../../index.html");
 const PLAYLIST_UPSTREAM: &str =
     "https://peaceful-horse-1c53e3.netlify.app/.netlify/functions/playlist";
+/// The user agent of the iOS server (`Http.UA` in the Swift core) for the `/img` proxy.
+const IMG_UA: &str = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36";
 
 // ---------------------------------------------------------------------------------------------
 // Small JavaScript helpers
@@ -164,7 +164,7 @@ fn port_error(err: &str, head: bool) -> Response {
 // Request handling
 // ---------------------------------------------------------------------------------------------
 
-pub async fn handle(_route: &str, _params: HashMap<String, String>, req: Request) -> Response {
+pub async fn handle(assets: crate::Assets, req: Request) -> Response {
     let method = req.method().clone();
     let head = method == Method::HEAD;
     let headers = req.headers().clone();
@@ -202,7 +202,7 @@ pub async fn handle(_route: &str, _params: HashMap<String, String>, req: Request
     };
 
     if path == "/" || path == "/index.html" {
-        let body = INDEX_HTML.as_bytes().to_vec();
+        let body = assets.index_html.as_bytes().to_vec();
         let len = body.len();
         let extra = [
             ("Cache-Control", "no-store".to_string()),
@@ -262,6 +262,10 @@ pub async fn handle(_route: &str, _params: HashMap<String, String>, req: Request
             Ok(v) => send_json(StatusCode::OK, &v, head),
             Err(err) => port_error(&err, head),
         };
+    }
+
+    if assets.image_proxy && path == "/img" {
+        return img_response(q("url").unwrap_or_default(), head).await;
     }
 
     if let Some(token) = path.strip_prefix("/media/") {
@@ -406,6 +410,89 @@ pub async fn handle(_route: &str, _params: HashMap<String, String>, req: Request
     }
 
     send_json(StatusCode::NOT_FOUND, &json!({"error": "Not found"}), head)
+}
+
+/// `GET /img?url=…`: the iOS server's same-origin image proxy (cover colours on the page read
+/// the pixels back). `200` with the upstream content type between 64 bytes and 6 MB; otherwise
+/// `502` text with the reason, as the Swift `HTTPServer.handleImage` answers.
+async fn img_response(url: String, head: bool) -> Response {
+    if !(url.starts_with("http://") || url.starts_with("https://")) {
+        return respond(
+            StatusCode::BAD_REQUEST,
+            "text/plain; charset=utf-8",
+            &[],
+            b"bad url".to_vec(),
+        );
+    }
+    match img_fetch(&url).await {
+        Ok((status, content_type, body)) => {
+            if (200..300).contains(&status) && body.len() >= 64 && body.len() <= 6 * 1024 * 1024 {
+                let ct = if content_type.is_empty() {
+                    "image/jpeg".to_string()
+                } else {
+                    content_type
+                };
+                let extra = [
+                    ("Access-Control-Allow-Origin", "*".to_string()),
+                    ("Cache-Control", "public, max-age=86400".to_string()),
+                ];
+                return respond(
+                    StatusCode::OK,
+                    &ct,
+                    &extra,
+                    if head { Vec::new() } else { body },
+                );
+            }
+            let msg = format!("upstream code={status} len={}", body.len());
+            respond(
+                StatusCode::BAD_GATEWAY,
+                "text/plain; charset=utf-8",
+                &[],
+                msg.into_bytes(),
+            )
+        }
+        Err(msg) => respond(
+            StatusCode::BAD_GATEWAY,
+            "text/plain; charset=utf-8",
+            &[],
+            format!("img error: {msg}").into_bytes(),
+        ),
+    }
+}
+
+/// The `/img` proxy fetch: `Http.get(url, ua: Http.UA, referer: "https://y.qq.com/", timeoutMs: 12000)`.
+async fn img_fetch(url: &str) -> Result<(u16, String, Vec<u8>), String> {
+    static CLIENT: OnceLock<Result<httpc::Client, String>> = OnceLock::new();
+    let client = CLIENT
+        .get_or_init(|| httpc::Client::builder().build().map_err(|e| e.to_string()))
+        .as_ref()
+        .map_err(|_| "fetch failed".to_string())?;
+    let fut = async {
+        let resp = client
+            .get(url)
+            .header("User-Agent", IMG_UA)
+            .header("Referer", "https://y.qq.com/")
+            .send()
+            .await
+            .map_err(|_| "fetch failed".to_string())?;
+        let status = resp.status().as_u16();
+        let content_type = resp
+            .headers()
+            .get("content-type")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+            .to_string();
+        let body = resp
+            .bytes()
+            .await
+            .map_err(|_| "fetch failed".to_string())?
+            .to_vec();
+        Ok::<(u16, String, Vec<u8>), String>((status, content_type, body))
+    };
+    match tokio::time::timeout(std::time::Duration::from_millis(12000), fut).await {
+        Ok(r) => r,
+        Err(_) => Err("请求超时".to_string()),
+    }
 }
 
 fn encode_uri_component(s: &str) -> String {
