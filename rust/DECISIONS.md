@@ -458,3 +458,71 @@ no `<style id="mr-motion-lite">`, no Anime.js `<script>`, CSP metas back to thei
 hashes. The theme/motion drafts stay in `/root/work/drafts/` only as history. app-cases were
 re-recorded (index bodies) and `app replay` passes 47/47; rust/app rebuilt; the next IPA build
 ships the untouched original UI.
+
+## ADR-036: merge PR #1 first, then rebase the Rust rewrite onto it (2026-12-31)
+Status: accepted (operator chose option 1: keep the already verified PR #1 fixes in the Rust branch).
+Context: PR #1 (`fix/ios-playlist-persistence`, 12 commits 2026-12-01…12-11) and PR #2
+(`rust-rewrite`, 17 commits 2026-12-19) both branched from `3f93080`. PR #2 removed the Swift
+`MusicRadarCore` package and moved every backend path into Rust, but it was cut from `main`
+before PR #1 landed, so its tree had none of PR #1: the page was `index.html@3f93080` again,
+ViewController had no `mrStore` persistence or JS dialog delegates, and neither the DoH fallback
+nor the background advance window existed there. Merging PR #2 as it stood would have shipped
+v8 (and later) without those fixes.
+Decision:
+- fast-forward `main` to `8ece137` (PR #1 merged), pushed.
+- rebase `rust-rewrite` onto the new `main`. Conflicts: `Backend.swift` → the Rust version;
+  `ios-standalone/App/Resources/index.html` in the three UI commits (Aurora, revert, withdraw) →
+  PR #1's page kept each time, so the final page is PR #1's `index.html` (multi-playlist,
+  `mrStore` bridge, `__mrNativeNext`, background arm/prefetch); `MusicRadarCore` modify/delete
+  conflicts → the package stays deleted, including the PR #1 files inside it.
+- port what the deletion took with it:
+  - `PersistentKeyValueStore.swift` now lives in `ios-standalone/App/Sources` (pure Foundation,
+    same API; `ViewController` unchanged otherwise);
+  - `RustBackend.pinNext` is a no-op: the Rust media table never evicts a token, so the
+    `prefetch` message needs nothing pinned;
+  - the DoH + IP fallback (`CDNResolver` / `RawHTTP`) is re-implemented in Rust (ADR-037);
+  - the Swift `/api/dns` diagnostic route is dropped with the Swift HTTP server.
+  - app version `1.4` / build `14` (PR #1 had 1.3 / 13).
+Consequences: `main` now has PR #1 + the Rust rewrite in one line; `rust-rewrite` is rebased and
+mergeable; the next IPA build must be cut from the merged `main`.
+
+## ADR-037: DoH fallback DNS resolver in Rust (port of PR #1 `CDNResolver` + `RawHTTP`)
+Status: accepted (2026-12-31).
+Context: PR #1 added `CDNResolver` (getaddrinfo, then `doh.pub` / `dns.alidns.com` JSON DoH,
+10-minute cache, private-address filter) and `RawHTTP` (plain HTTP to the IP) because some
+carrier resolvers drop the Kuwo CDN host names while the CDN itself is reachable. PR #2 had
+deleted those files, so the Rust branch lost the fix.
+Decision: `rust/playback-rs/src/doh.rs` implements a `reqwest::dns::Resolve` resolver used by
+the playback `Engine` client and by the server-core playlist and image clients (same reqwest
+0.12.28 type in every crate). It first resolves with `getaddrinfo` (blocking pool), and only
+when that returns no address asks `https://doh.pub/dns-query` then
+`https://dns.alidns.com/resolve` (`Accept: application/dns-json`, `type=A`), filters private
+addresses (same list as `CDNResolver.isPrivate`), caches for 600 s and returns the addresses to
+reqwest. The two DoH hosts are pinned to their published addresses (`1.12.12.12`, `223.5.5.5`)
+so the fallback does not depend on the resolver that just failed. reqwest keeps the URL host for
+`Host` and TLS SNI, so both http and https targets work without a custom raw-HTTP client. The
+legacy `rust/api-server` keeps its own client (it does not depend on `playback-rs`).
+Tests: `doh::tests` cover the private-address filter and a mock DoH server (A answers, private
+answer skipped, cache hit makes no second request).
+
+## ADR-038: bracket-artist fallback when the requested upload itself is gone
+Status: accepted (2026-12-31, operator report: NetEase `迟来的情话 (抖音完整版) (张家旺)` shows
+"上游返回空文件或错误内容").
+Context: that NetEase track (`1890268443`) is a cover-account upload (`奶酒`); NetEase returns no
+play URL (outer URL → 404, player URL `url: null`), the Meting mirror answers HTTP 200 with an
+empty body, so `download` fails with `INVALID_AUDIO 上游返回空文件或错误内容`. `alternative`
+only accepts the same artist (`奶酒`), which no source has, so every fallback misses. Without
+the bracket group the page had nothing to show but the raw error.
+Decision: add step 5 at the end of `alternative` (both `rust/playback-rs/src/port.rs` and the
+reference `playback.mjs`): when the requested title has bracketed groups, e.g.
+`迟来的情话 (抖音完整版) (张家旺)`, treat a group that differs from the uploader as an artist
+hint; search Kuwo for the title without brackets + that hint; keep rows whose folded name
+matches, whose artist tokens include the hint, whose duration is within `max(8 s, 5 %)` of the
+requested `expectedDuration`, and download the closest one with the usual ffprobe/ffmpeg
+verification. The result carries `substitutedArtist: true` (and `substituted: true`); the
+page's verified label renders `同名同曲匹配（<artist>）` instead of `同名同歌手匹配`. The label
+change re-hashed the CSP of the edited inline script in both pages and re-synced the app-cases
+`index-get.body` / `index-html.body` with the desktop page.
+Verified live (Rust and Node): the screenshot case resolves to Kuwo `185768302`, `张家旺`,
+202.318367 s vs expected 200.176 s, `substitutedArtist: true`. Unit test:
+`resolve_falls_back_to_the_bracket_artist_when_the_upload_is_gone`.

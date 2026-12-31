@@ -1,6 +1,8 @@
 > 2026-12-19: 后端全部改为 Rust（`rust/musicradar-ios` 静态库 + `rust/server-core` 路由；
 > 原 Swift `MusicRadarCore` 包已删除，AVFoundation 仅作为音频解码探针由 Swift 回调提供）。
 > 见 `rust/DECISIONS.md` ADR-027、ADR-028。
+> 2026-12-31: PR #1 已并入 main 后再 rebase 本分支：持久化改由 `App/Sources/PersistentKeyValueStore.swift`
+> 承担，DoH 兜底在 `rust/playback-rs/src/doh.rs`；App 版本 1.4（14）。见 ADR-036、ADR-037。
 
 # 音乐雷达 iOS 完全独立版
 
@@ -19,7 +21,8 @@
 - 内置同一套前端 `index.html`（381412 字节）
 - App 图标：橙红渐变 + 白色音符（`Assets.xcassets/AppIcon.appiconset`）
 - 后台音频：`UIBackgroundModes=audio` + `AVAudioSession .playback`，并对 WKWebView 私有键 `_allowBackgroundMediaPlayback` 做 `responds(to:)` 探测，缺失时安全跳过
-- 歌单持久化：个人歌单 / 续播书签 / 导入歌单引用在写入 localStorage 的同时镜像到 App 容器的 `Application Support/MusicRadar/mr-store.json`（`MusicRadarCore.PersistentKeyValueStore`），启动时回灌。退出重开不再丢失。
+- 歌单持久化：个人歌单 / 续播书签 / 导入歌单引用在写入 localStorage 的同时镜像到 App 容器的 `Application Support/MusicRadar/mr-store.json`（`App/Sources/PersistentKeyValueStore.swift`），启动时回灌。退出重开不再丢失。
+- DNS 兜底：系统解析不到 CDN 域名时由 Rust 的 DoH 解析器（`doh.pub` / `dns.alidns.com`）取得地址并直连（`rust/playback-rs/src/doh.rs`）。
 
 ## 安装
 
