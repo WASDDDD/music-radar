@@ -574,6 +574,59 @@ fn loose_name(a: &str, b: &str) -> bool {
     tx == ty || tx.contains(&ty) || ty.contains(&tx)
 }
 
+/// The bracketed groups of a title, e.g. `迟来的情话 (抖音完整版) (张家旺)` → ["抖音完整版", "张家旺"].
+/// Uploads that re-post the original singer's track often put that singer in brackets in the
+/// title (the uploader is the artist, not the singer); see `alternative`'s last step.
+fn bracket_groups(name: &str) -> Vec<String> {
+    let chars: Vec<char> = name.chars().collect();
+    let mut out: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if matches!(chars[i], '（' | '(' | '【' | '[') {
+            let mut j = i + 1;
+            while j < chars.len() && !matches!(chars[j], '）' | ')' | '】' | ']') {
+                j += 1;
+            }
+            if j < chars.len() {
+                let g: String = chars[i + 1..j]
+                    .iter()
+                    .collect::<String>()
+                    .trim()
+                    .to_string();
+                if !g.is_empty() && !out.contains(&g) {
+                    out.push(g);
+                }
+                i = j + 1;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// The title with every bracketed group removed (original case kept).
+fn title_without_groups(name: &str) -> String {
+    let chars: Vec<char> = name.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if matches!(chars[i], '（' | '(' | '【' | '[') {
+            let mut j = i + 1;
+            while j < chars.len() && !matches!(chars[j], '）' | ')' | '】' | ']') {
+                j += 1;
+            }
+            if j < chars.len() {
+                i = j + 1;
+                continue;
+            }
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out.trim().to_string()
+}
+
 /// `canonKey(name, artist)`: toSimp(fold(name)) + '::' + artistSet(artist).
 fn canon_key(name: &str, artist: &str) -> String {
     format!("{}::{}", to_simp(&fold(name)), artist_set(artist))
@@ -946,6 +999,7 @@ impl Engine {
             .unwrap_or_default();
         let client = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::limited(10))
+            .dns_resolver(crate::doh::DohResolver::new())
             .build()
             .map_err(|e| format!("Error: {e}"))?;
         Ok(Engine {
@@ -1726,6 +1780,7 @@ async fn download(e: &Engine, meta: &Value) -> Result<Value, String> {
     let artist_v = get(meta, "artist").cloned().unwrap_or_else(undefined);
     let album_v = or_empty(get(meta, "album"));
     let substituted = get(meta, "substituted").is_some_and(truthy);
+    let substituted_artist = get(meta, "substitutedArtist").is_some_and(truthy);
     let ck = canon_key(&js_string(&name_v), &js_string(&artist_v));
     let mut entry = Map::new();
     entry.insert("file".into(), Value::String(file_s));
@@ -1751,6 +1806,7 @@ async fn download(e: &Engine, meta: &Value) -> Result<Value, String> {
     entry.insert("album".into(), Value::String(album_v.clone()));
     entry.insert("codec".into(), Value::String(codec.clone()));
     entry.insert("substituted".into(), Value::Bool(substituted));
+    entry.insert("substitutedArtist".into(), Value::Bool(substituted_artist));
     if let Ok(mut manifest) = e.manifest.lock() {
         manifest.insert(ck, Value::Object(entry));
     }
@@ -1782,6 +1838,9 @@ async fn download(e: &Engine, meta: &Value) -> Result<Value, String> {
     out.insert("tailDecoded".into(), Value::Bool(true));
     out.insert("url".into(), Value::String(format!("/media/{token}")));
     out.insert("substituted".into(), Value::Bool(substituted));
+    if substituted_artist {
+        out.insert("substitutedArtist".into(), Value::Bool(true));
+    }
     Ok(Value::Object(out))
 }
 
@@ -1841,6 +1900,9 @@ fn serve_from_cache(e: &Engine, entry: &Value) -> Value {
         "substituted".into(),
         Value::Bool(get(entry, "substituted").is_some_and(truthy)),
     );
+    if get(entry, "substitutedArtist").is_some_and(truthy) {
+        out.insert("substitutedArtist".into(), Value::Bool(true));
+    }
     out.insert("cached".into(), Value::Bool(true));
     Value::Object(out)
 }
@@ -2292,6 +2354,84 @@ async fn alternative(
         m.insert("substituted".into(), Value::Bool(true));
         if let Ok(v) = download(e, &Value::Object(m)).await {
             return Ok(Some(v));
+        }
+    }
+
+    // 5. Last resort: the requested track is gone at its source (e.g. a taken-down cover upload),
+    //    and no same-name/same-artist copy exists anywhere. Some uploads carry the original
+    //    singer in brackets in the title, like `迟来的情话 (抖音完整版) (张家旺)` uploaded by `奶酒`.
+    //    Treat such a bracket group as an artist hint: look for the same title (brackets folded)
+    //    by that singer whose duration matches the requested track, and flag the substitute as a
+    //    different artist so the page can label it truthfully.
+    let base = title_without_groups(&name);
+    if !base.is_empty() && base != name && exp0 != 0.0 {
+        let requested = artist_set(&artist);
+        for hint in bracket_groups(&name) {
+            let hint_set = artist_set(&hint);
+            if hint_set.is_empty() || hint_set == requested {
+                continue;
+            }
+            let hint_tok = hint_set.split('|').next().unwrap_or("").to_string();
+            let rows = kuwo_search_impl(
+                ep,
+                &e.client,
+                &Value::String(base.clone()),
+                &Value::String(hint.clone()),
+                None,
+                None,
+            )
+            .await;
+            let mut cand: Vec<&Value> = rows
+                .iter()
+                .filter(|r| {
+                    let rname = js_string(get(r, "name").unwrap_or(&Value::Null));
+                    if !get(r, "id").is_some_and(truthy)
+                        || kuwo_bad(&rname)
+                        || !loose_name(&rname, &base)
+                    {
+                        return false;
+                    }
+                    let rartist = js_string(get(r, "artist").unwrap_or(&Value::Null));
+                    if !artist_set(&rartist).split('|').any(|t| t == hint_tok) {
+                        return false;
+                    }
+                    let rdur = dur_of(r);
+                    rdur != 0.0 && (rdur - exp0).abs() <= ktol
+                })
+                .collect();
+            cand.sort_by(|a, b| {
+                (dur_of(a) - exp0)
+                    .abs()
+                    .partial_cmp(&(dur_of(b) - exp0).abs())
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            });
+            for row in cand.iter().take(3) {
+                let rid = js_string(get(row, "id").unwrap_or(&Value::Null));
+                let Some(u) = kuwo_url(ep, &e.client, &rid).await else {
+                    continue;
+                };
+                let mut m = Map::new();
+                m.insert("source".into(), Value::String("kuwo".into()));
+                m.insert("id".into(), Value::String(rid));
+                m.insert(
+                    "name".into(),
+                    get(row, "name").cloned().unwrap_or(Value::Null),
+                );
+                m.insert(
+                    "artist".into(),
+                    get(row, "artist").cloned().unwrap_or(Value::Null),
+                );
+                m.insert("album".into(), Value::String(String::new()));
+                m.insert("url".into(), Value::String(u));
+                m.insert("headers".into(), json!({"User-Agent": KUWO_UA}));
+                m.insert("expectedDuration".into(), num_value(exp0));
+                m.insert("durationTolerance".into(), num_value(ktol));
+                m.insert("substituted".into(), Value::Bool(true));
+                m.insert("substitutedArtist".into(), Value::Bool(true));
+                if let Ok(v) = download(e, &Value::Object(m)).await {
+                    return Ok(Some(v));
+                }
+            }
         }
     }
     Ok(None)

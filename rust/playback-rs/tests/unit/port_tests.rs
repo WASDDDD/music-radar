@@ -15,6 +15,7 @@ impl Mock {
         let port = listener.local_addr().expect("addr").port();
         let seen: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
         let seen2 = seen.clone();
+        let base2 = format!("http://127.0.0.1:{port}");
         std::thread::spawn(move || {
             for stream in listener.incoming() {
                 let Ok(mut s) = stream else { continue };
@@ -39,7 +40,7 @@ impl Mock {
                 for (prefix, code, b) in &routes {
                     if target.starts_with(prefix) {
                         status = *code;
-                        body = b.clone();
+                        body = b.replace("{base}", &base2);
                         break;
                     }
                 }
@@ -301,5 +302,99 @@ fn resolve_serves_verified_cache_entries_and_get_media_finds_them() {
         .await
         .expect("cached");
         assert!(again["url"].as_str().is_some_and(|u| u != url));
+    });
+}
+
+#[test]
+fn bracket_groups_split_title_annotations() {
+    assert_eq!(
+        bracket_groups("迟来的情话 (抖音完整版) (张家旺)"),
+        vec!["抖音完整版".to_string(), "张家旺".to_string()]
+    );
+    assert_eq!(bracket_groups("有何不可（伴奏）"), vec!["伴奏".to_string()]);
+    assert!(bracket_groups("有何不可").is_empty());
+    assert_eq!(
+        title_without_groups("迟来的情话 (抖音完整版) (张家旺)"),
+        "迟来的情话"
+    );
+    assert_eq!(title_without_groups("有何不可"), "有何不可");
+    // An unclosed bracket is literal text, not a group.
+    assert_eq!(title_without_groups("有何不可 (Live"), "有何不可 (Live");
+}
+
+fn fallback_probe(_path: &str) -> Option<ProbeOutcome> {
+    Some(ProbeOutcome {
+        duration: 202.318367,
+        codec: "mp3".to_string(),
+        has_audio: true,
+        full_decoded: true,
+        tail_decoded: true,
+    })
+}
+
+/// The screenshot case: NetEase upload `迟来的情话 (抖音完整版) (张家旺)` by the cover account
+/// `奶酒` is gone (the meting url answers 200 with an empty body, the song has no play url).
+/// No same-name/same-artist copy exists anywhere. The title's bracket group `张家旺` is the
+/// original singer, so the Kuwo copy by 张家旺 (202 s vs the upload's 200.176 s) is used and
+/// flagged `substitutedArtist`.
+#[test]
+fn resolve_falls_back_to_the_bracket_artist_when_the_upload_is_gone() {
+    let mock = Mock::start(vec![
+        (
+            "/netease-detail",
+            200,
+            r#"{"songs":[{"name":"迟来的情话 (抖音完整版) (张家旺)","artists":[{"name":"奶酒"}],"album":{"name":"热播翻唱合集"},"duration":200176}]}"#.to_string(),
+        ),
+        // NetEase meting (url + search) and the QQ / Kugou searches: not a JSON array, so
+        // every search path stays empty and the netease "audio" is 7 bytes.
+        ("/meting/", 200, r#"{"no":"url"}"#.to_string()),
+        ("/meting2/", 200, r#"{"no":"url"}"#.to_string()),
+        ("/netease-search", 200, r#"{"result":{"songs":[]}}"#.to_string()),
+        ("/gd", 200, r#"{"no":"url"}"#.to_string()),
+        (
+            "/kuwo-search",
+            200,
+            "{'abslist':[{'MUSICRID':'MUSIC_185768302','NAME':'迟来的情话','ARTIST':'张家旺','ALBUM':'迟来的情话','DURATION':'202'},{'MUSICRID':'MUSIC_250352799','NAME':'迟来的情话','ARTIST':'张家旺','ALBUM':'','DURATION':'252'},{'MUSICRID':'MUSIC_192482648','NAME':'迟来的情话','ARTIST':'Zkaaai','ALBUM':'','DURATION':'202'}]}"
+                .to_string(),
+        ),
+        ("/kuwo-mobi", 200, "url={base}/audio.mp3\r\n".to_string()),
+        ("/audio.mp3", 200, "a".repeat(8192)),
+    ]);
+    let ep = mock.endpoints();
+    let e = temp_engine();
+    set_probe_hook(fallback_probe);
+    let t = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("rt");
+    t.block_on(async {
+        let out = resolve_with(
+            &ep,
+            &e,
+            &json!({
+                "source": "netease",
+                "id": "1890268443",
+                "name": "迟来的情话 (抖音完整版) (张家旺)",
+                "artist": "奶酒"
+            }),
+        )
+        .await
+        .expect("fallback result");
+        assert_eq!(out["source"], json!("kuwo"));
+        assert_eq!(out["id"], json!("185768302"));
+        assert_eq!(out["name"], json!("迟来的情话"));
+        assert_eq!(out["artist"], json!("张家旺"));
+        assert_eq!(out["duration"], json!(202.318367));
+        assert_eq!(out["substituted"], json!(true));
+        assert_eq!(out["substitutedArtist"], json!(true));
+        // The 252 s copy is further from 200.176 s than the 202 s one, and the Zkaaai copy by
+        // another artist never enters the candidate list.
+        let seen = mock.seen.lock().expect("lock").clone();
+        let zhang = "%E5%BC%A0%E5%AE%B6%E6%97%BA"; // 张家旺
+        assert!(
+            seen.iter()
+                .any(|s| s.starts_with("/kuwo-search?") && s.contains(zhang)),
+            "{seen:?}"
+        );
     });
 }

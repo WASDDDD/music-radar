@@ -33,7 +33,12 @@ impl Default for Sources {
 fn client() -> Result<&'static httpc::Client, String> {
     static CLIENT: std::sync::OnceLock<Result<httpc::Client, String>> = std::sync::OnceLock::new();
     CLIENT
-        .get_or_init(|| httpc::Client::builder().build().map_err(|e| e.to_string()))
+        .get_or_init(|| {
+            httpc::Client::builder()
+                .dns_resolver(playback_rs::doh::DohResolver::new())
+                .build()
+                .map_err(|e| e.to_string())
+        })
         .as_ref()
         .map_err(|_| "platform request failed".to_string())
 }

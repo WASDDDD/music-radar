@@ -451,7 +451,12 @@ async fn img_response(url: String, head: bool) -> Response {
 async fn img_fetch(url: &str) -> Result<(u16, String, Vec<u8>), String> {
     static CLIENT: OnceLock<Result<httpc::Client, String>> = OnceLock::new();
     let client = CLIENT
-        .get_or_init(|| httpc::Client::builder().build().map_err(|e| e.to_string()))
+        .get_or_init(|| {
+            httpc::Client::builder()
+                .dns_resolver(playback_rs::doh::DohResolver::new())
+                .build()
+                .map_err(|e| e.to_string())
+        })
         .as_ref()
         .map_err(|_| "fetch failed".to_string())?;
     let fut = async {
