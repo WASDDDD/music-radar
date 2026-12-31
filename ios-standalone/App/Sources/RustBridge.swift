@@ -98,6 +98,12 @@ enum RustBackend {
         }
     }
 
+    /// `Playback.shared.pinNext` (the runner-up of the playlist queued for a gapless advance).
+    /// The Rust media table never evicts, so there is nothing to pin.
+    static func pinNext(_ token: String?) {
+        _ = token
+    }
+
     /// `RemoteAudioFetch.isRemoteURL`: public http(s) hosts only (Rust decides).
     static func isRemoteURL(_ text: String) -> Bool {
         text.withCString { mradar_is_remote_url($0) != 0 }
