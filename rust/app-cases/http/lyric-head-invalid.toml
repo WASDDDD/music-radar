@@ -1,0 +1,12 @@
+[request]
+method = "HEAD"
+path = "/.netlify/functions/lyric?source=kuwo&id=x"
+
+[response]
+status = 400
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store"
+content-type = "application/json; charset=utf-8"
+x-content-type-options = "nosniff"

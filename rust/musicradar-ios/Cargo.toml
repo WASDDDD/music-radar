@@ -1,0 +1,32 @@
+[package]
+name = "musicradar-ios"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "iOS static library: the music-radar HTTP backend (server-core) with the app's AVFoundation audio probe hooked in (no ffprobe/ffmpeg on iOS)"
+
+[lib]
+name = "musicradar_ios"
+crate-type = ["staticlib"]
+
+[dependencies]
+axum = "0.8"
+futures-util = "0.3"
+httpc = { package = "reqwest", version = "0.12.4", default-features = false, features = ["rustls-tls-webpki-roots", "http2", "charset", "stream"] }
+playback-rs = { path = "../playback-rs", default-features = false }
+serde_json = "1"
+server-core = { path = "../server-core" }
+tokio = { version = "1", features = ["fs", "io-util", "net", "rt-multi-thread", "sync", "time"] }
+url = "2"
+
+[profile.release]
+lto = true
+codegen-units = 1
+
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
+objc2 = "0.6"
+objc2-av-foundation = { version = "0.3", default-features = false, features = ["AVAsset", "AVAssetReader", "AVAssetReaderOutput", "AVAssetTrack", "AVMediaFormat", "objc2-core-media"] }
+objc2-avf-audio = { version = "0.3", default-features = false, features = ["AVAudioBuffer", "AVAudioFile", "AVAudioFormat", "AVAudioSettings", "AVAudioTypes"] }
+objc2-core-media = { version = "0.3", default-features = false, features = ["CMTime", "CMTimeRange"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSArray", "NSDictionary", "NSEnumerator", "NSObject", "NSString", "NSURL", "std"] }

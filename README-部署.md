@@ -1,3 +1,7 @@
+> **2026-12-19 更新**：后端已用 Rust 重写，二进制为 `rust/api-server`（`musicradar-api`，端口 8765 / `PORT`，SQLite 内置）。
+> `Dockerfile`、`render.yaml`、`Procfile`、`watch.sh` 已改为构建并运行它；`server.py` / `commons_provider.py` 仅作参考原件保留。
+> 下面的说明仍适用，只是把 `python3 server.py` 换成 `rust/api-server/target/release/musicradar-api` 即可。
+
 # 音乐雷达 · 部署成「任意设备都能用」的公网服务
 
 目标：后端只在一个地方长期托管，手机/电脑/平板打开同一个网址即可使用，**不需要在每台设备上跑服务**。
@@ -12,7 +16,7 @@
 2. 新建一个 GitHub 仓库，把本目录所有文件传上去（`server.py / index.html / commons_provider.py / manifest.webmanifest / icon.svg / render.yaml ...`）。
 3. 在 Render 选 **New → Blueprint**，选中该仓库（会自动读取 `render.yaml`）。
    或选 **New → Web Service**，Runtime 选 Python，Start Command 填：
-   `python3 server.py --host 0.0.0.0 --port $PORT`
+   `./musicradar-api --host 0.0.0.0 --port $PORT`
 4. 部署完成后，Render 给你一个 `https://xxxx.onrender.com` 的公网地址，任何设备打开即可。
 5. 手机浏览器打开该地址 → 菜单里「添加到主屏幕」，就像个 App。
 

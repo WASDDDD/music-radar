@@ -5,7 +5,7 @@
 cd "$(dirname "$0")" || exit 1
 
 PORT="${PORT:-18765}"
-PY="python3"
+BIN="rust/api-server/target/release/musicradar-api"
 STATUS="http://127.0.0.1:${PORT}/api/status"
 
 # 单实例锁
@@ -14,10 +14,8 @@ exec 9>"$LOCK" || exit 1
 flock -n 9 || { echo "[watch] already running"; exit 0; }
 
 health() {
-  "$PY" - "$STATUS" >/dev/null 2>&1 <<'PYEOF'
-import sys, urllib.request
-urllib.request.urlopen(sys.argv[1], timeout=3)
-PYEOF
+  # 后端是 Rust 版（musicradar-api）：/api/status 的 200 即视为可用。
+  curl -fsS -m 3 "$STATUS" >/dev/null 2>&1
 }
 
 echo "[watch] start $(date '+%F %T') pid=$$" >> watch.log
@@ -27,7 +25,8 @@ while :; do
     :
   elif ! health; then
     echo "[watch] $(date '+%F %T') 后端无响应，拉起中" >> watch.log
-    nohup "$PY" -B server.py --host 0.0.0.0 --port "$PORT" >> run.log 2>&1 &
+    [ -x "$BIN" ] || cargo build --release --manifest-path rust/api-server/Cargo.toml >> watch.log 2>&1 || true
+    nohup "$BIN" --host 0.0.0.0 --port "$PORT" >> run.log 2>&1 &
     echo $! > run.pid
     sleep 4
   fi

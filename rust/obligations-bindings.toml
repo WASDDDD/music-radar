@@ -1,0 +1,42 @@
+# Cases that exercise an obligation the automatic rules cannot link; each reason says which
+# recorded case reaches it. Written for this port on 2026-12-19 (reviewed in DECISIONS.md).
+
+[[bind]]
+obligation = "error:playback.mjs#official:throw new PlaybackError('不支持的音乐源','PARAM');"
+cases = ["unit:rust/playback-rs:6", "unit:rust/playback-rs:7", "unit:rust/playback-rs:28"]
+reason = "official('bogus'|'joox'|null|'') takes the default branch and throws this line; the recorded cases check the PlaybackError reply (不支持的音乐源)"
+
+[[bind]]
+obligation = "error:playback.mjs#official:throw new PlaybackError('无效的 QQ 歌曲标识','PARAM');"
+cases = ["unit:rust/playback-rs:1", "unit:rust/playback-rs:2", "unit:rust/playback-rs:10"]
+reason = "official('tencent', 'short'|long|123) fails the id check and throws this line; recorded cases check the PlaybackError reply"
+
+[[bind]]
+obligation = "error:playback.mjs#official:throw new PlaybackError('无效的网易歌曲标识','PARAM');"
+cases = ["unit:rust/playback-rs:4", "unit:rust/playback-rs:11"]
+reason = "official('netease', 'abc'|19 digits) fails the id check and throws this line; recorded cases check the PlaybackError reply"
+
+[[bind]]
+obligation = "error:playback.mjs#official:throw new PlaybackError('无效的酷我歌曲标识','PARAM');"
+cases = ["unit:rust/playback-rs:5", "unit:rust/playback-rs:26"]
+reason = "official('kuwo', '1234567890123456') and resolve({'source': 'kuwo', 'id': 'abc'}) throw this line; recorded cases check the PlaybackError reply"
+
+[[bind]]
+obligation = "error:playback.mjs#official:throw new PlaybackError('无效的酷狗歌曲标识','PARAM');"
+cases = ["unit:rust/playback-rs:3", "unit:rust/playback-rs:27"]
+reason = "official('kugou', 'xyz') and resolve({'source': 'kugou', 'id': 'xyz'}) fail the hash check and throw this line; recorded cases check the PlaybackError reply"
+
+[[bind]]
+obligation = "error:playback.mjs#resolve:throw failure||new PlaybackError((meta.reason||'未找到可用音源')+'；"
+cases = ["unit:rust/playback-rs:23", "unit:rust/playback-rs:28", "unit:rust/playback-rs:30"]
+reason = "resolve of an unknown source runs official (which throws a PARAM error kept as `failure`), finds no fallback and reaches this throw with `failure`; the recorded cases check the rethrown PlaybackError"
+
+[[bind]]
+obligation = "env:HOST"
+cases = ["http:health-get", "http:index-get"]
+reason = "every recorded HTTP case starts the server, and the binary reads HOST for its listen address (default 0.0.0.0, the original's default); the runner sets PORT only, so the recorded answers come through the HOST default path"
+
+[[bind]]
+obligation = "env:MUSIC_CACHE"
+cases = ["http:health-get", "http:media-bad-token"]
+reason = "every recorded HTTP case starts the server, which reads MUSIC_CACHE (default /root/workspace/run/music-playback-research/verified-cache) and opens manifest.json there; http:media-bad-token exercises the cache miss path"

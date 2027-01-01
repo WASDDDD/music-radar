@@ -1,0 +1,83 @@
+[[waive]]
+adr = "ADR-016"
+date = "2026-12-19"
+reason = "netlify/functions/playlist.mjs is the separately deployed Netlify function; server.mjs only proxies to it (ADR-002, ADR-009) and the file is not part of the Rust app"
+items = ["error:netlify/functions/playlist.mjs#getJSON:throw new Error('平台接口 HTTP ' + response.status);", "error:netlify/functions/playlist.mjs#readPage:throw new Error('QQ 未返回歌单总数，无法确认完整歌单');", "error:netlify/functions/playlist.mjs#readPage:throw new Error('QQ 歌单不可读取，请检查是否公开');", "error:netlify/functions/playlist.mjs#readPage:throw new Error('网易云曲目信息读取失败');", "error:netlify/functions/playlist.mjs#readPage:throw new Error('网易云未返回完整曲目 ID，无法确认完整歌单');", "error:netlify/functions/playlist.mjs#readPage:throw new Error('网易云歌单不可读取，请检查是否公开');", "error:netlify/functions/playlist.mjs#track:throw new Error('平台返回曲目缺少 ID');", "export:netlify/functions/playlist.mjs#handler", "export:netlify/functions/playlist.mjs#readPage"]
+
+[[waive]]
+adr = "ADR-017"
+date = "2026-12-19"
+reason = "PlaybackError stays in JavaScript (bridge keeps the class as js_only, ADR-006); the port reproduces its message and code in the HTTP layer and its thrown errors match the recorded cases by class"
+items = ["export:playback.mjs#PlaybackError.constructor"]
+
+[[waive]]
+adr = "ADR-018"
+date = "2026-12-19"
+reason = "download() only runs after a live upstream returns a full audio stream; the recorded unit cases are offline (ADR-007, ADR-014). The path is covered by the mock-upstream tests in rust/playback-rs/tests/unit/port_tests.rs and the live smoke run (HANDOFF.md), not by a recorded case"
+items = ["error:playback.mjs#download:throw new PlaybackError('上游返回空文件或错误内容','INVALID_AUDIO');", "error:playback.mjs#download:throw new PlaybackError('文件不是可播放歌曲','INVALID_AUDIO');", "error:playback.mjs#download:throw new PlaybackError('没有可用的完整音频地址');", "error:playback.mjs#download:throw new PlaybackError('音频文件 HTTP '+r.status,'UPSTREAM');", "error:playback.mjs#download:throw new PlaybackError('音频文件超过 40MB 限制','SIZE');", "error:playback.mjs#download:throw new PlaybackError('音频时长与原曲不符，已拒绝试听或错误版本','DURATION_MIS", "error:playback.mjs#download:throw new PlaybackError('音频时长与原曲不符，已拒绝试听或错误版本','DURATION_MIS~2", "error:playback.mjs#download:throw new PlaybackError('音频标签与目标歌曲不符，已拒绝','INVALID_AUDIO');", "error:playback.mjs#download:throw new PlaybackError('音频标签歌手与目标不符，已拒绝','INVALID_AUDIO');"]
+
+[[waive]]
+adr = "ADR-019"
+date = "2026-12-19"
+reason = "reached only when a live upstream answers non-2xx or unexpected JSON; upstream answers are not recorded (ADR-007). Covered by the live smoke run (HANDOFF.md), not by a recorded case"
+items = ["error:playback.mjs#json:throw new PlaybackError('上游 HTTP '+r.status,'UPSTREAM');", "error:playback.mjs#official:throw new PlaybackError('QQ 未返回曲目资料','UPSTREAM');", "error:playback.mjs#official:throw new PlaybackError('网易未返回曲目资料','UPSTREAM');", "error:playback.mjs#qq:throw new PlaybackError('QQ 官方接口暂时不可用','UPSTREAM');"]
+
+[[attest]]
+adr = "ADR-020"
+date = "2026-12-19"
+family = "export"
+reason = "11 listed exports: 9 are bridged and matched by unit cases (kwDES.mjs 3, playback.mjs 5 functions; PlaybackError is a JS-only class) and the 2 netlify/functions/playlist.mjs exports are the out-of-scope Netlify function (ADR-002); the Python and Swift files the scanner cannot read are out of scope too (ADR-002)"
+state = "partial"
+obligations = 11
+unlisted = 2
+fingerprint = "6c03ca763b84f111"
+
+[[attest]]
+adr = "ADR-021"
+date = "2026-12-19"
+family = "command"
+reason = "server.mjs is a raw http.createServer handler; it has no CLI commands. The Python server.py flags (--host, --port) and the Netlify handler are out of scope (ADR-002)"
+state = "unknown"
+obligations = 0
+unlisted = 2
+fingerprint = "f7f7ec8d7440249b"
+
+[[attest]]
+adr = "ADR-022"
+date = "2026-12-19"
+family = "flag"
+reason = "the Node server reads no CLI flags; PORT, HOST and MUSIC_CACHE are environment variables (ADR-004), covered by the env family"
+state = "unknown"
+obligations = 0
+unlisted = 2
+fingerprint = "f7f7ec8d7440249b"
+
+[[attest]]
+adr = "ADR-023"
+date = "2026-12-19"
+family = "route"
+reason = "server.mjs matches its paths by hand: GET|HEAD /, /index.html, /api/health, /.netlify/functions/{playback,search,lyric,playlist}, /media/{token}, 405 for other methods and 404 otherwise. All are answered by rust/app/src/units/playback.rs and exercised by the 47 recorded HTTP cases in rust/app-cases/http"
+state = "unknown"
+obligations = 0
+unlisted = 10
+fingerprint = "60a1db6ceda74433"
+
+[[attest]]
+adr = "ADR-024"
+date = "2026-12-19"
+family = "env"
+reason = "PORT (set by the runner for every recorded case), HOST and MUSIC_CACHE (bound to http:health-get / http:media-bad-token) are the three variables server.mjs and playback.mjs read; no others exist in the original's code"
+state = "partial"
+obligations = 3
+unlisted = 2
+fingerprint = "9f2e6e40110418f5"
+
+[[attest]]
+adr = "ADR-025"
+date = "2026-12-19"
+family = "error-path"
+reason = "26 throw sites in playback.mjs and the out-of-scope Netlify function: 6 are bound to recorded unit cases, 18 are waived item by item (download's live-audio checks, live-upstream JSON errors, the Netlify function) and the PlaybackError constructor is JS-only; every covered throw has a passing recorded case"
+state = "partial"
+obligations = 26
+unlisted = 2
+fingerprint = "50a551f125936244"

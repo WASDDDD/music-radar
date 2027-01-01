@@ -91,8 +91,8 @@ async function download(meta){
  await command('ffmpeg',['-v','error','-xerror','-sseof','-8','-i',file,'-t','5','-vn','-f','null','-']);
  const codec=info.streams.find(s=>s.codec_type==='audio').codec_name;
  media.set(token,{file,size,mime:codec==='mp3'?'audio/mpeg':codec==='flac'?'audio/flac':'audio/mp4'});
- try{manifest[canonKey(meta.name,meta.artist)]={file,size,mime:codec==='mp3'?'audio/mpeg':codec==='flac'?'audio/flac':'audio/mp4',duration,expectedDuration:meta.expectedDuration,source:meta.source,id:meta.id,name:meta.name,artist:meta.artist,album:meta.album||'',codec,substituted:!!meta.substituted};await saveManifest();}catch{}
- return {source:meta.source,id:meta.id,name:meta.name,artist:meta.artist,album:meta.album||'',duration,expectedDuration:meta.expectedDuration,size,codec,verifiedFull:true,fullDecoded:true,tailDecoded:true,url:'/media/'+token,substituted:!!meta.substituted};
+ try{manifest[canonKey(meta.name,meta.artist)]={file,size,mime:codec==='mp3'?'audio/mpeg':codec==='flac'?'audio/flac':'audio/mp4',duration,expectedDuration:meta.expectedDuration,source:meta.source,id:meta.id,name:meta.name,artist:meta.artist,album:meta.album||'',codec,substituted:!!meta.substituted,substitutedArtist:!!meta.substitutedArtist};await saveManifest();}catch{}
+ return {source:meta.source,id:meta.id,name:meta.name,artist:meta.artist,album:meta.album||'',duration,expectedDuration:meta.expectedDuration,size,codec,verifiedFull:true,fullDecoded:true,tailDecoded:true,url:'/media/'+token,substituted:!!meta.substituted,...(meta.substitutedArtist?{substitutedArtist:true}:{})};
 }
 const normalize=x=>String(x||'').normalize('NFKC').toLowerCase().replace(/[\s·.,，。!?！？、_\-]/g,'');
 const artistSet=x=>String(x||'').split(/[/、&,，]/).map(normalize).filter(Boolean).sort().join('|');
@@ -108,7 +108,7 @@ async function saveManifest(){try{await writeFile(MANIFEST,JSON.stringify(manife
 function serveFromCache(entry){
  const token=randomBytes(18).toString('hex');
  media.set(token,{file:entry.file,size:entry.size,mime:entry.mime});
- return {source:entry.source||'cache',id:entry.id||'',name:entry.name,artist:entry.artist,album:entry.album||'',duration:entry.duration,expectedDuration:entry.expectedDuration,size:entry.size,codec:entry.codec||'mp3',verifiedFull:true,fullDecoded:true,tailDecoded:true,url:'/media/'+token,substituted:!!entry.substituted,cached:true};
+ return {source:entry.source||'cache',id:entry.id||'',name:entry.name,artist:entry.artist,album:entry.album||'',duration:entry.duration,expectedDuration:entry.expectedDuration,size:entry.size,codec:entry.codec||'mp3',verifiedFull:true,fullDecoded:true,tailDecoded:true,url:'/media/'+token,substituted:!!entry.substituted,...(entry.substitutedArtist?{substitutedArtist:true}:{}),cached:true};
 }
 const GD='http://music-api.gdstudio.xyz/api.php';
 async function gd(params,tries=4){let last=null;for(let i=0;i<tries;i++){try{const r=await fetch(GD+'?'+new URLSearchParams(params),{headers:{'User-Agent':'Mozilla/5.0'},signal:AbortSignal.timeout(30000)});if(r.ok){const j=await r.json();if(Array.isArray(j)?j.length:j&&j.url)return j;last=j;}}catch{}if(i<tries-1)await new Promise(r=>setTimeout(r,1500));}return last;}
@@ -218,6 +218,34 @@ async function alternative(meta,input){
    }catch{}
   }
  }catch{}
+ // 5. 最后兜底：原曲目本身已下架（如翻唱合集里的上传），且没有同名同歌手的可用版本。
+ //    有些上传把原唱歌手写在标题括号里（例：迟来的情话 (抖音完整版) (张家旺)，上传者 奶酒）。
+ //    用括号里的歌手名再找同名同曲、时长吻合的版本，并标记为同名同曲替代（substitutedArtist）。
+ const base=String(name).replace(/[（(【\[][^）)】\]]*[）)】\]]/g,'').trim();
+ const groups=[...String(name).matchAll(/[（(【\[]([^）)】\]]+)[）)】\]]/g)].map(m=>m[1].trim()).filter(Boolean);
+ const exp5=Number(meta.expectedDuration)||0;
+ if(base&&base!==name&&exp5){
+  const who=artistSet(artist);
+  const ktol2=Math.max(8,exp5*.05);
+  for(const hint of groups){
+   const hs=artistSet(hint);
+   if(!hs||hs===who)continue;
+   const tok=hs.split('|')[0];
+   const rows=await kuwoSearch(base,hint);
+   const cand2=rows.filter(r=>{
+    if(!r.id||KUWO_BAD.test(r.name)||!looseName(r.name,base))return false;
+    if(!artistSet(r.artist).split('|').includes(tok))return false;
+    return r.dur&&Math.abs(r.dur-exp5)<=ktol2;
+   }).sort((a,b)=>Math.abs(a.dur-exp5)-Math.abs(b.dur-exp5));
+   for(const row of cand2.slice(0,3)){
+    const u=await kuwoUrl(row.id);
+    if(!u)continue;
+    try{
+     return await download({source:'kuwo',id:String(row.id),name:row.name,artist:row.artist,album:'',url:u,headers:{'User-Agent':KUWO_UA},expectedDuration:exp5,durationTolerance:ktol2,substituted:true,substitutedArtist:true});
+    }catch{}
+   }
+  }
+ }
  return null;
 }
 // 官方接口拿不到元数据时，用酷我搜索反推一个合理时长，供兜底匹配使用

@@ -10,15 +10,34 @@
 
 这是可运行的本地成品。GitHub、Netlify 和此前的正式页面没有更新。不要用旧线上网址检查本次改动。
 
+## 2026-12-31：PR #1 并入 main，Rust 重写紧随其后
+
+- PR #1（歌单原生持久化、多歌单左右滑、系统对话框、DoH 兜底、后台换曲窗口）已合入 main；`rust-rewrite` 已 rebase 到新的 main 并合入。
+- iOS：`PersistentKeyValueStore` 移到 `ios-standalone/App/Sources`；`RustBackend.pinNext` 为空操作（Rust 媒体表不淘汰）；DoH 兜底改由 `rust/playback-rs/src/doh.rs` 实现；App 版本 1.4（14）。
+- 新兜底：原曲目本身不可播（如已下架的翻唱上传）时，用标题括号中的歌手名找同名同曲、时长吻合的版本，结果标 `substitutedArtist`，页面显示「同名同曲匹配（歌手）」。详见 `rust/DECISIONS.md` ADR-036…038。
+
 ## 启动
 
-需要 Node.js 24+、ffmpeg、ffprobe。本机已安装。不需要 npm install。
+**2026-12-19：后端已全部用 Rust 重写**（`rust/`，PR #2）。原来的 Node 版 `server.mjs` / `playback.mjs` / `kwDES.mjs` 和旧 Python 部署版 `server.py` 只作为参考原件保留，不再运行。
 
-在本目录运行：
+需要 Rust（cargo）、ffmpeg、ffprobe。在本目录运行：
 
 ```sh
-bash 启动.sh
+bash 启动.sh        # 首次会构建并运行 rust/app（二进制 server，端口 18772）
 ```
+
+Rust crates：
+
+| 目录 | 作用 |
+| --- | --- |
+| `rust/app` | 桌面服务器（二进制 `server`，原 `server.mjs` 的逐路由重写） |
+| `rust/server-core` | 路由胶水（含原 Netlify 歌单函数 `playlist.rs` 的本地实现） |
+| `rust/playback-rs`、`rust/kwdes-rs` | 播放解析/校验引擎与酷我 DES（经 rust-anything gate） |
+| `rust/musicradar-ios` | iOS 静态库（App 后端全部经它的 C FFI 调用 Rust） |
+| `rust/api-server` | 旧 Python 部署版 API 的重写（二进制 `musicradar-api`，端口 8765） |
+| `rust/app-cases` | 47 条 HTTP 录制用例（`rust-anything app replay` 47/47） |
+
+`RUST_ANYTHING_*` 流程记录：`rust/DECISIONS.md`（ADR-001…030）、`rust/HANDOFF.md`。
 
 默认只监听本机 127.0.0.1，端口 18772。浏览器打开上面的地址。网页和播放后端必须一起启动，单独打开 HTML 文件不能使用新播放通道。当前 DSH 会话已经启动了服务，重复启动会提示端口被占用。
 
@@ -26,7 +45,7 @@ bash 启动.sh
 
 - QQ 使用新版 `music.vkey.GetVkey / UrlGetVkey`；酷狗使用官方 `get_song_info` 播放地址，替换了此前返回空内容的第三方播放通道。
 - 首次选歌先获取整个音频文件，核对实际时长与目录时长，再做整文件解码和独立尾段解码。通过之后才交给浏览器播放。
-- 原源不可用时，在网易、QQ、酷狗之间查找名称、歌手一致且音频时长接近的候选；匹配成功时明确标注实际音源及“同名同歌手匹配”。这是目录资料和音频时长的匹配，不是录音指纹鉴定，不能保证专辑母带完全相同。不会换成同名翻唱或把几十秒试听标成完整原唱。
+- 原源不可用时，在网易、QQ、酷狗之间查找名称、歌手一致且音频时长接近的候选；匹配成功时明确标注实际音源及“同名同歌手匹配”。若原曲目本身已下架且没有同名同歌手版本，而标题括号里写着原唱歌手（例：「迟来的情话 (抖音完整版) (张家旺)」），会改用该歌手的同名同曲、时长吻合版本，并标注「同名同曲匹配（歌手）」。这是目录资料和音频时长的匹配，不是录音指纹鉴定，不能保证专辑母带完全相同。不会换成同名翻唱或把几十秒试听标成完整原唱。
 - 网易/QQ/酷狗播放页显示实际音源及实测时长。下载所选网易/QQ/酷狗歌曲也使用同一已核验文件；没有虚构无损音质。
 - 已核验的完整音频缓存在本机运行目录。浏览器读取本机缓存，支持 Range 分段、拖动进度及尾段播放。重启后会重新校验，不依赖已过期的临时 CDN 链接。
 - 保留 MIUIX/液态玻璃切换、歌词动效、个人歌单、书签、搜索分页及滚动动画。
