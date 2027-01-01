@@ -526,3 +526,20 @@ change re-hashed the CSP of the edited inline script in both pages and re-synced
 Verified live (Rust and Node): the screenshot case resolves to Kuwo `185768302`, `张家旺`,
 202.318367 s vs expected 200.176 s, `substitutedArtist: true`. Unit test:
 `resolve_falls_back_to_the_bracket_artist_when_the_upload_is_gone`.
+
+## ADR-039: keep a plausible official duration instead of the longest Kuwo candidate (v10)
+Status: accepted (2027-01-01, operator report: `时光背面的我` by 刘至佳/韩瞳 stays on
+"正在获取原曲并核验完整时长与尾段").
+Context: the NetEase track is playable (181.348 s official, the Meting mirror serves a 181.394 s
+mp3 in about a second). The `durationHint` correction from commit fc03099 replaced the official
+duration whenever `expectedDuration < hint * 0.75`, where `hint` is the LONGEST same-name /
+same-artist Kuwo candidate. Kuwo lists a 352 s `Bon Entertainment&刘至佳&韩瞳` upload, so the
+181 s official duration was overwritten with 352 s, the official download then failed the
+duration check, and `alternative` walked through NetEase again, QQ/Kugou, JOOX (4 tries × 30 s
+each) and Kuwo before accepting the 352 s upload — 52 s on the desktop, minutes on the phone.
+Decision: the hint now replaces the official duration only when the official value is missing,
+or when it is clearly a preview clip (under 60 s and the hint is more than 1.5× longer). An
+extended/remixed upload can no longer override a plausible official duration.
+Verified live: NetEase 1858139145 resolves to the official NetEase audio (181.394 s) in 16 s
+on the Rust engine (16.9 s on the Node reference), `substituted: false`. Regression test:
+`official_duration_is_not_overridden_by_a_longer_kuwo_upload`. App version 1.5 (15).

@@ -277,7 +277,10 @@ export async function resolve(input){
   // 时长基准修正：官方缺失时长或给出短版本时，用同名同歌手最长候选作为目标时长
   if(input.name&&input.artist){
    const hint=await durationHint(input.name,input.artist);
-   if(hint&&(!meta.expectedDuration||meta.expectedDuration<hint*0.75))meta.expectedDuration=hint;
+   // 只在官方缺失时长、或官方时长明显是试听片段（<60 秒且候选里有长得多的完整版）时才替换。
+   // 不能因为候选里有个更长的加长/混剪版本就覆盖官方时长，否则 3 分钟的歌会被匹配成 6 分钟版本
+   // （例：时光背面的我 官方 181 秒，酷我有 352 秒的 Bon Entertainment 版）。
+   if(hint&&(!meta.expectedDuration||(meta.expectedDuration<60&&hint>meta.expectedDuration*1.5)))meta.expectedDuration=hint;
   }
   if(!meta.unavailable){
    for(const url of meta.urls||[meta.url]){try{const value=await download({...meta,url});results.set(key,value);return value;}catch(e){failure=e;}}

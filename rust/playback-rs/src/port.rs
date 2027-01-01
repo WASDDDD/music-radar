@@ -2563,7 +2563,13 @@ async fn resolve_task(
                 .get("expectedDuration")
                 .cloned()
                 .unwrap_or_else(undefined);
-            if !truthy(&cur) || js_number(&cur) < hint * 0.75 {
+            // Replace the official duration only when it is missing or is clearly a preview
+            // clip (under 60 s with a much longer candidate). A longer extended/remixed upload
+            // must not override a plausible official duration: `时光背面的我` is 181 s officially
+            // while Kuwo also lists a 352 s Bon Entertainment version.
+            let cur_n = js_number(&cur);
+            let short_preview = truthy(&cur) && cur_n < 60.0 && hint > cur_n * 1.5;
+            if !truthy(&cur) || short_preview {
                 meta.insert("expectedDuration".into(), num_value(hint));
             }
         }

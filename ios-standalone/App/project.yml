@@ -20,8 +20,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.musicradar.app
         INFOPLIST_FILE: Info.plist
         PRODUCT_NAME: MusicRadar
-        MARKETING_VERSION: "1.4"
-        CURRENT_PROJECT_VERSION: "14"
+        MARKETING_VERSION: "1.5"
+        CURRENT_PROJECT_VERSION: "15"
         CODE_SIGNING_ALLOWED: NO
         CODE_SIGNING_REQUIRED: NO
         CODE_SIGN_IDENTITY: ""

@@ -398,3 +398,53 @@ fn resolve_falls_back_to_the_bracket_artist_when_the_upload_is_gone() {
         );
     });
 }
+
+/// Regression: a longer same-artist upload on Kuwo (352 s Bon Entertainment version of
+/// `时光背面的我`) must not override the plausible official duration (181 s). With the old
+/// `expectedDuration < hint * 0.75` rule the official 181 s audio was rejected by the duration
+/// check and the resolution fell through to the 352 s version.
+#[test]
+fn official_duration_is_not_overridden_by_a_longer_kuwo_upload() {
+    let mock = Mock::start(vec![
+        (
+            "/netease-detail",
+            200,
+            r#"{"songs":[{"name":"时光背面的我","artists":[{"name":"刘至佳"},{"name":"韩瞳"}],"album":{"name":"x"},"duration":200000}]}"#.to_string(),
+        ),
+        ("/meting/", 200, "a".repeat(8192)),
+        (
+            "/kuwo-search",
+            200,
+            "{'abslist':[{'MUSICRID':'MUSIC_184274130','NAME':'时光背面的我','ARTIST':'刘至佳&韩瞳','DURATION':'181'},{'MUSICRID':'MUSIC_255307673','NAME':'时光背面的我','ARTIST':'Bon Entertainment&刘至佳&韩瞳','DURATION':'380'}]}"
+                .to_string(),
+        ),
+    ]);
+    let ep = mock.endpoints();
+    let e = temp_engine();
+    set_probe_hook(fallback_probe); // reports 202.318367 s for every downloaded file
+    let t = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("rt");
+    t.block_on(async {
+        let out = resolve_with(
+            &ep,
+            &e,
+            &json!({
+                "source": "netease",
+                "id": "1858139145",
+                "name": "时光背面的我",
+                "artist": "刘至佳/韩瞳"
+            }),
+        )
+        .await
+        .expect("official result");
+        // The official NetEase audio (probed at 202.318 s vs 200 s expected) is used, not a
+        // substitute from Kuwo.
+        assert_eq!(out["source"], json!("netease"));
+        assert_eq!(out["id"], json!("1858139145"));
+        assert_eq!(out["expectedDuration"], json!(200));
+        assert_eq!(out["duration"], json!(202.318367));
+        assert_ne!(out["substituted"], json!(true));
+    });
+}
